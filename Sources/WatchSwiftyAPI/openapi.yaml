@@ -806,6 +806,31 @@ paths:
                 $ref: "#/components/schemas/Stats"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /v1/stats/review:
+    get:
+      operationId: getYearReview
+      tags: [Statistics]
+      summary: Year in review – the year's viewings told as records, top lists and highlights
+      description: >-
+        Counts only dated viewings of the year. Repeated viewings of the same episode or movie on one day count once;
+        a day whose viewings then add up to more than 16 hours is treated as entered afterwards and left out
+        completely (`excludedViewings`, `excludedDays`). The statistics (`/v1/stats`) are not filtered.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: year
+          in: query
+          description: The year (missing or outside 1–9999 = the current year).
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Year in review
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/YearReview"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /v1/me/password:
     put:
       operationId: changePassword
@@ -2745,6 +2770,209 @@ components:
             $ref: "#/components/schemas/RatingBucket"
         missingRuntimeTitles:
           type: integer
+    ReviewTitle:
+      type: object
+      required: [tmdbId, kind, name]
+      properties:
+        tmdbId:
+          type: integer
+        kind:
+          type: string
+          enum: [tv, movie]
+        name:
+          type: string
+        posterPath:
+          type: string
+    ReviewDay:
+      type: object
+      description: The day with the most watch time (ties – more viewings, then the earlier day).
+      required: [date, minutes, episodes, movies, main, mainCount, others]
+      properties:
+        date:
+          type: string
+          description: YYYY-MM-DD
+        minutes:
+          type: integer
+        episodes:
+          type: integer
+        movies:
+          type: integer
+        main:
+          $ref: "#/components/schemas/ReviewTitle"
+        mainCount:
+          type: integer
+          description: Viewings of `main` that day.
+        others:
+          type: array
+          description: Names of the other titles of the day, most viewings first.
+          items:
+            type: string
+    ReviewStreak:
+      type: object
+      description: Longest run of consecutive days with viewings (from 2 days on).
+      required: [days, from, to]
+      properties:
+        days:
+          type: integer
+        from:
+          type: string
+          description: YYYY-MM-DD
+        to:
+          type: string
+          description: YYYY-MM-DD
+    ReviewBinge:
+      type: object
+      description: A season with at least 6 aired regular episodes, all watched in the year within at most 7 days.
+      required: [title, season, episodes, days, from, to]
+      properties:
+        title:
+          $ref: "#/components/schemas/ReviewTitle"
+        season:
+          type: integer
+        episodes:
+          type: integer
+        days:
+          type: integer
+          description: Days from the first to the last episode, both included.
+        from:
+          type: string
+          description: YYYY-MM-DD
+        to:
+          type: string
+          description: YYYY-MM-DD
+    ReviewSeriesGroup:
+      type: object
+      required: [count, titles]
+      properties:
+        count:
+          type: integer
+        titles:
+          type: array
+          description: Up to 8 of them.
+          items:
+            $ref: "#/components/schemas/ReviewTitle"
+    ReviewRatings:
+      type: object
+      required: [count, average, bestRating, best]
+      properties:
+        count:
+          type: integer
+          description: Rated titles watched in the year.
+        average:
+          type: number
+          format: double
+          description: Mean rating, rounded to one decimal.
+        bestRating:
+          type: integer
+        best:
+          type: array
+          description: Titles with `bestRating`, most minutes first (up to 4).
+          items:
+            $ref: "#/components/schemas/ReviewTitle"
+    ReviewRewatch:
+      type: object
+      description: Viewings of episodes and movies that had been watched on an earlier day.
+      required: [count, minutes]
+      properties:
+        count:
+          type: integer
+        minutes:
+          type: integer
+        top:
+          $ref: "#/components/schemas/ReviewTitle"
+    ReviewFresh:
+      type: object
+      description: Episodes aired in the year and watched on their air day or the day after.
+      required: [count, of, topCount]
+      properties:
+        count:
+          type: integer
+        of:
+          type: integer
+          description: Episodes aired in the year and watched in it.
+        top:
+          $ref: "#/components/schemas/ReviewTitle"
+        topCount:
+          type: integer
+    ReviewOldest:
+      type: object
+      required: [title, year]
+      properties:
+        title:
+          $ref: "#/components/schemas/ReviewTitle"
+        year:
+          type: integer
+          description: Release year.
+    YearReview:
+      type: object
+      required: [year, period, activeDays, excludedViewings, excludedDays, months, weekdays, topSeries, movies, genres,
+                 services, rewatch, newSeries, finishedSeries, binges]
+      properties:
+        year:
+          type: integer
+        asOf:
+          type: string
+          description: Today (YYYY-MM-DD), when `year` is the current year; missing for past years.
+        period:
+          $ref: "#/components/schemas/Period"
+        previous:
+          $ref: "#/components/schemas/Period"
+        activeDays:
+          type: integer
+        excludedViewings:
+          type: integer
+        excludedDays:
+          type: integer
+        months:
+          type: array
+          description: Minutes per month, January first (12 entries).
+          items:
+            type: integer
+        weekdays:
+          type: array
+          description: Minutes per weekday, Monday first (7 entries).
+          items:
+            type: integer
+        recordDay:
+          $ref: "#/components/schemas/ReviewDay"
+        streak:
+          $ref: "#/components/schemas/ReviewStreak"
+        topSeries:
+          type: array
+          items:
+            $ref: "#/components/schemas/TopSeries"
+        movies:
+          type: array
+          description: Up to 5 movies by rating (unrated last), then minutes.
+          items:
+            $ref: "#/components/schemas/MovieStat"
+        genres:
+          type: array
+          items:
+            $ref: "#/components/schemas/GenreStat"
+        services:
+          type: array
+          items:
+            $ref: "#/components/schemas/ServiceShare"
+        ratings:
+          $ref: "#/components/schemas/ReviewRatings"
+        rewatch:
+          $ref: "#/components/schemas/ReviewRewatch"
+        oldest:
+          $ref: "#/components/schemas/ReviewOldest"
+        topDecade:
+          type: integer
+          description: The decade (e.g. 2010) whose titles got the most viewings.
+        newSeries:
+          $ref: "#/components/schemas/ReviewSeriesGroup"
+        finishedSeries:
+          $ref: "#/components/schemas/ReviewSeriesGroup"
+        binges:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewBinge"
+        fresh:
+          $ref: "#/components/schemas/ReviewFresh"
     PasswordChange:
       type: object
       required: [currentPassword, newPassword]
