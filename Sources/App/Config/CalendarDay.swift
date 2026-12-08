@@ -65,6 +65,15 @@ enum CalendarDay {
         return calendar(utc).dateComponents([.day], from: da, to: db).day ?? 0
     }
 
+    /// The weekday of an ISO day, Monday first.
+    /// - Parameter iso: The ISO day.
+    /// - Returns: 0 (Monday) … 6 (Sunday), or nil when the day is malformed.
+    static func weekday(_ iso: String) -> Int? {
+        guard let date = date(iso) else { return nil }
+        // Gregorian weekday: 1 = Sunday … 7 = Saturday.
+        return (calendar(utc).component(.weekday, from: date) + 5) % 7
+    }
+
     /// Adds calendar months (clamped to the month's last day) to an ISO day.
     /// - Parameters:
     ///   - months: The months to add (negative to go back).
