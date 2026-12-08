@@ -94,6 +94,23 @@ struct YearReviewPageTests {
         }
     }
 
+    @Test func reviewSentencesAndRunningMonth() async throws {
+        try await withTestApp { app in
+            let user = try await createUser(app, "pat")
+            let headers = try await login(app, "pat")
+            let long = try await seedSeries(app, tmdbID: 1, name: "Lang", seasons: [1: 2], runtime: 600)
+            let short = try await seedSeries(app, tmdbID: 2, name: "Kurz", seasons: [1: 1], runtime: 30)
+            try await watch(app, user, long, try await episode(app, long, 1, 1), on: "2026-02-01")
+            try await watch(app, user, long, try await episode(app, long, 1, 2), on: "2026-01-01")
+            try await watch(app, user, short, try await episode(app, short, 1, 1), on: "2026-11-02")   // running month
+
+            let (_, body) = try await page(app, headers, "/stats/rueckblick?year=2026")
+            #expect(!body.contains("Std.."))
+            #expect(body.contains("am ruhigsten war der März"))
+            #expect(!body.contains("am ruhigsten war der November"))
+        }
+    }
+
     @Test func statsPageLinksReview() async throws {
         try await withTestApp { app in
             let user = try await createUser(app, "pat")

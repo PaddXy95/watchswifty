@@ -449,6 +449,8 @@ h2 .count { font-size: var(--text-sm); font-weight: 400; }
 /* Jahresrückblick (year in review): full-height cards that snap while scrolling. */
 .review-link { margin: 0 0 var(--space-4); }
 html:has(.review) { scroll-snap-type: y proximity; }
+/* The top of the page is a snap point too, so the header stays visible on load. */
+html:has(.review) .site-header { scroll-snap-align: start; }
 .review { margin: calc(-1 * var(--space-6)) calc(-1 * var(--space-4)) 0; }
 .review-card { scroll-snap-align: start; min-height: 85svh; display: flex; align-items: center; justify-content: center; padding: 2.5rem var(--space-4); position: relative; overflow: hidden; border-bottom: 1px solid var(--line); }
 .review-card:nth-child(even) { background: var(--paper-2); }

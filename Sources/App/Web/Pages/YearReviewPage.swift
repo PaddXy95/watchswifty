@@ -103,7 +103,7 @@ struct YearReviewPage: HTML {
                             p(.class("muted")) {
                                 "Vor "
                                 em { second.name }
-                                " mit \(formatDuration(minutes: second.minutes))."
+                                " mit \(formatDuration(minutes: second.minutes))"
                             }
                         }
                     }
@@ -141,13 +141,18 @@ struct YearReviewPage: HTML {
     @HTMLBuilder private var monthsCard: some HTML {
         let months = Array(review.months.prefix(lastMonth))
         if let best = months.indices.max(by: { months[$0] < months[$1] }), months[best] > 0 {
-            let quietest = months.indices.min { months[$0] < months[$1] } ?? best
+            // The running month is not over yet and cannot be the quietest.
+            let finished = review.asOf == nil ? months.indices : months.indices.dropLast()
+            let quietest = finished.min { months[$0] < months[$1] }
             ReviewCard(wide: true) {
                 p(.class("review-kicker")) { "Dein Jahr in Monaten" }
                 h2 { "Im \(StatsPage.monthNames[best]) hast du am meisten geschaut" }
                 p(.class("review-lead")) {
-                    "\(formatDuration(minutes: months[best])). Am ruhigsten war der \(StatsPage.monthNames[quietest])"
-                    months[quietest] > 0 ? " mit \(formatDuration(minutes: months[quietest]))." : " – da lief nichts."
+                    formatDuration(minutes: months[best])
+                    if let quietest {
+                        " – am ruhigsten war der \(StatsPage.monthNames[quietest])"
+                        months[quietest] > 0 ? " mit \(formatDuration(minutes: months[quietest]))" : ", da lief nichts."
+                    }
                 }
                 ReviewColumns(columns: review.months.enumerated().map { index, minutes in
                     ReviewColumn(label: StatsService.monthLabels[index], minutes: minutes, highlighted: index == best,
