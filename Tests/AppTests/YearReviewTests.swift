@@ -274,6 +274,94 @@ struct YearReviewTests {
         }
     }
 
+    // MARK: Task 3 – new, finished, binge, fresh
+
+    /// Watches every episode of season 1 of `title`, `days[i]` for episode i + 1.
+    func watchAll(_ app: Application, _ user: User, _ title: Title, on days: [String?]) async throws {
+        for (index, day) in days.enumerated() { try await watch(app, user, title, try await episode(app, title, 1, index + 1), on: day) }
+    }
+
+    @Test func newSeriesHaveNoEarlierWatch() async throws {
+        try await withTestApp { app in
+            let user = try await createUser(app, "pat")
+            let a = try await series(app, 1, "A", episodes: 2, runtime: 30)
+            let b = try await series(app, 2, "B", episodes: 2, runtime: 30)
+            try await watchAll(app, user, a, on: ["2026-02-01"])
+            try await watchAll(app, user, b, on: ["2025-02-01", "2026-02-01"])
+
+            let result = try await review(app, user, 2026)
+            #expect(result.newSeries.count == 1)
+            #expect(result.newSeries.titles.map(\.name) == ["A"])
+        }
+    }
+
+    @Test func finishedSeriesNeedAllAiredEpisodes() async throws {
+        try await withTestApp { app in
+            let user = try await createUser(app, "pat")
+            let c = try await series(app, 1, "C", episodes: 3, runtime: 30)
+            let d = try await seedSeries(app, tmdbID: 2, name: "D", seasons: [1: 3], unaired: ["1x3"], runtime: 30)
+            let e = try await series(app, 3, "E", episodes: 2, runtime: 30)
+            let f = try await series(app, 4, "F", episodes: 2, runtime: 30)
+            let h = try await series(app, 5, "H", episodes: 2, runtime: 30)
+            try await watchAll(app, user, c, on: ["2026-04-01", "2026-04-02", "2026-05-01"])
+            try await watchAll(app, user, d, on: ["2026-04-01", "2026-04-02"])
+            try await watchAll(app, user, e, on: ["2026-04-01"])
+            try await watchAll(app, user, f, on: ["2025-04-01", "2025-04-02"])
+            try await watchAll(app, user, h, on: [nil, "2026-06-01"])
+
+            let result = try await review(app, user, 2026)
+            #expect(result.finishedSeries.count == 3)
+            #expect(Set(result.finishedSeries.titles.map(\.name)) == ["C", "D", "H"])
+        }
+    }
+
+    @Test func bingeNeedsSixEpisodesWithinSevenDays() async throws {
+        try await withTestApp { app in
+            let user = try await createUser(app, "pat")
+            let s1 = try await series(app, 1, "S1", episodes: 6, runtime: 30)
+            let s2 = try await series(app, 2, "S2", episodes: 5, runtime: 30)
+            let s3 = try await series(app, 3, "S3", episodes: 6, runtime: 30)
+            try await watchAll(app, user, s1, on: ["2026-07-01", "2026-07-01", "2026-07-01", "2026-07-02", "2026-07-02", "2026-07-02"])
+            try await watchAll(app, user, s2, on: Array(repeating: "2026-07-05", count: 5))
+            try await watchAll(app, user, s3, on: ["2026-07-10", "2026-07-11", "2026-07-12", "2026-07-13", "2026-07-14", "2026-07-17"])
+
+            let binges = try await review(app, user, 2026).binges
+            #expect(binges.count == 1)
+            let first = try #require(binges.first)
+            #expect(first.title.name == "S1")
+            #expect(first.season == 1)
+            #expect(first.episodes == 6)
+            #expect(first.days == 2)
+            #expect(first.from == "2026-07-01")
+            #expect(first.to == "2026-07-02")
+        }
+    }
+
+    @Test func freshCountsWithinOneDayOfAirDate() async throws {
+        try await withTestApp { app in
+            let user = try await createUser(app, "pat")
+            let show = try await seedSeries(app, tmdbID: 1, name: "Neu", seasons: [1: 4],
+                                            airDates: ["1x1": "2026-04-01", "1x2": "2026-04-01", "1x3": "2026-04-01", "1x4": "2025-12-01"],
+                                            runtime: 30)
+            try await watchAll(app, user, show, on: ["2026-04-01", "2026-04-02", "2026-04-03", "2026-01-01"])
+
+            let fresh = try #require(try await review(app, user, 2026).fresh)
+            #expect(fresh.count == 2)
+            #expect(fresh.of == 3)
+            #expect(fresh.top?.name == "Neu")
+            #expect(fresh.topCount == 2)
+        }
+    }
+
+    @Test func noFreshWithoutEpisodesOfTheYear() async throws {
+        try await withTestApp { app in
+            let user = try await createUser(app, "pat")
+            let show = try await series(app, 1, "Alt", episodes: 1, runtime: 30)
+            try await watchAll(app, user, show, on: ["2026-01-01"])
+            #expect(try await review(app, user, 2026).fresh == nil)
+        }
+    }
+
     @Test func pastYearHasNoAsOf() async throws {
         try await withTestApp { app in
             let user = try await createUser(app, "pat")

@@ -62,6 +62,34 @@ struct ReviewOldest: Equatable, Sendable {
     let year: Int
 }
 
+/// „Neu und fertig“: a number of series with up to ``YearReviewService/posterLimit`` of them for posters.
+struct ReviewSeriesGroup: Equatable, Sendable {
+    let count: Int
+    let titles: [ReviewTitle]
+}
+
+/// „Binge des Jahres“: a season whose episodes were all watched within a few days.
+struct ReviewBinge: Equatable, Sendable {
+    let title: ReviewTitle
+    let season: Int
+    /// Episodes of the season.
+    let episodes: Int
+    /// Days from the first to the last episode, both included.
+    let days: Int
+    let from: String
+    let to: String
+}
+
+/// „Immer am Ball“: episodes of the year watched on their air day or the day after.
+struct ReviewFresh: Equatable, Sendable {
+    let count: Int
+    /// Episodes aired in the year and watched in it.
+    let of: Int
+    /// The series with the most of them (ties: name).
+    let top: ReviewTitle?
+    let topCount: Int
+}
+
 /// Everything the „Jahresrückblick“ shows for one year, computed from the year's viewings after the catch-up filter
 /// (spec `2026-12-08-year-review-design.md`).
 struct YearReview: Equatable, Sendable {
@@ -100,6 +128,14 @@ struct YearReview: Equatable, Sendable {
     var oldest: ReviewOldest? = nil
     /// The decade (e.g. 2010) whose titles got the most viewings; ties: the later decade.
     var topDecade: Int? = nil
+    /// Series without a dated watch before the year, by first viewing.
+    var newSeries = ReviewSeriesGroup(count: 0, titles: [])
+    /// Series watched completely whose last dated watch lies in the year, by last watch.
+    var finishedSeries = ReviewSeriesGroup(count: 0, titles: [])
+    /// Fastest seasons, at most ``YearReviewService/bingeLimit``.
+    var binges: [ReviewBinge] = []
+    /// Nil when no episode aired in the year was watched in it.
+    var fresh: ReviewFresh? = nil
 }
 
 /// One viewing of the review: a dated watch with its runtime (nil = unknown) and episode details.
@@ -135,6 +171,14 @@ struct YearReviewService {
     static let listLimit = 5
     /// Titles shown with the best rating.
     static let bestLimit = 4
+    /// Posters per group in „Neu und fertig“.
+    static let posterLimit = 8
+    /// Binge seasons shown.
+    static let bingeLimit = 2
+    /// A binge season has at least this many episodes …
+    static let bingeMinEpisodes = 6
+    /// … watched within this many days.
+    static let bingeMaxDays = 7
 
     /// The review of `year`.
     /// - Parameters:
@@ -174,7 +218,103 @@ struct YearReviewService {
             .compactMapValues(\.rating)
         Self.addLists(to: &review, kept: kept, titleByID: titleByID, ratingByTitle: ratingByTitle)
         review.rewatch = Self.rewatch(kept, all: all, titleByID: titleByID)
+        try await addSeriesProgress(to: &review, kept: kept, all: all, titleByID: titleByID, userID: userID)
+        review.fresh = Self.fresh(kept, year: year, titleByID: titleByID)
         return review
+    }
+
+    // MARK: Series progress
+
+    /// Fills new and finished series and the binge seasons.
+    ///
+    /// Counted episodes follow `StatsService.completedSeries`: regular (season ≥ 1), aired by today, still returned by
+    /// the title's latest refresh. Completeness uses every watch of the series, undated ones included.
+    /// - Parameters:
+    ///   - review: The review to fill.
+    ///   - kept: The kept viewings of the year.
+    ///   - all: All dated viewings of the user.
+    ///   - titleByID: The watched titles.
+    ///   - userID: The user.
+    /// - Throws: Database errors.
+    private func addSeriesProgress(to review: inout YearReview, kept: [ReviewViewing], all: [ReviewViewing],
+                                   titleByID: [UUID: TitleRow], userID: UUID) async throws {
+        let yearStart = String(format: "%04d-01-01", review.year)
+        let keptEpisodes = kept.filter(\.isEpisode)
+        let seriesIDs = Array(Set(keptEpisodes.map(\.titleID)))
+        guard !seriesIDs.isEmpty else { return }
+
+        var firstDay: [UUID: String] = [:], lastDay: [UUID: String] = [:]
+        for viewing in all where viewing.isEpisode {
+            if firstDay[viewing.titleID].map({ viewing.day < $0 }) ?? true { firstDay[viewing.titleID] = viewing.day }
+            if lastDay[viewing.titleID].map({ viewing.day > $0 }) ?? true { lastDay[viewing.titleID] = viewing.day }
+        }
+        let newIDs = seriesIDs.filter { (firstDay[$0] ?? yearStart) >= yearStart }
+            .sorted { (firstDay[$0] ?? "", titleByID[$0]?.name ?? "") < (firstDay[$1] ?? "", titleByID[$1]?.name ?? "") }
+        review.newSeries = Self.group(newIDs, titleByID: titleByID)
+
+        let refreshedAt = Dictionary(try await Title.query(on: db).filter(\.$id ~~ seriesIDs).all()
+            .compactMap { title in title.id.map { ($0, title.refreshedAt) } }, uniquingKeysWith: { a, _ in a })
+        let counted = try await Episode.query(on: db).filter(\.$title.$id ~~ seriesIDs).filter(\.$season >= 1).all()
+            .filter { episode in
+                (episode.airDate.map { $0 <= today } ?? false) && episode.isCurrent(titleRefreshedAt: refreshedAt[episode.$title.id] ?? nil)
+            }
+        let countedBySeries = Dictionary(grouping: counted, by: { $0.$title.id })
+        let watchedEpisodes = Set(try await WatchRow.all(userID: userID, episodesOnly: true, titleIDs: seriesIDs, on: db)
+            .compactMap(\.episodeID))
+        let finishedIDs = seriesIDs.filter { id in
+            guard let episodes = countedBySeries[id], !episodes.isEmpty,
+                  let last = lastDay[id], last.hasPrefix(String(format: "%04d-", review.year)) else { return false }
+            return episodes.allSatisfy { $0.id.map(watchedEpisodes.contains) ?? false }
+        }.sorted { (lastDay[$0] ?? "", titleByID[$0]?.name ?? "") < (lastDay[$1] ?? "", titleByID[$1]?.name ?? "") }
+        review.finishedSeries = Self.group(finishedIDs, titleByID: titleByID)
+
+        var earliestKept: [UUID: String] = [:]
+        for viewing in keptEpisodes where earliestKept[viewing.item].map({ viewing.day < $0 }) ?? true {
+            earliestKept[viewing.item] = viewing.day
+        }
+        var binges: [ReviewBinge] = []
+        for (seriesID, episodes) in countedBySeries {
+            guard let title = titleByID[seriesID] else { continue }
+            for (season, seasonEpisodes) in Dictionary(grouping: episodes, by: \.season) where seasonEpisodes.count >= Self.bingeMinEpisodes {
+                let days = seasonEpisodes.compactMap { $0.id.flatMap { earliestKept[$0] } }
+                guard days.count == seasonEpisodes.count, let from = days.min(), let to = days.max() else { continue }
+                let span = CalendarDay.daysBetween(from, to) + 1
+                guard span <= Self.bingeMaxDays else { continue }
+                binges.append(ReviewBinge(title: Self.reviewTitle(title), season: season, episodes: seasonEpisodes.count,
+                                          days: span, from: from, to: to))
+            }
+        }
+        review.binges = binges.sorted { ($0.days, $1.episodes, $0.title.name, $0.season) < ($1.days, $0.episodes, $1.title.name, $1.season) }
+            .prefix(Self.bingeLimit).map { $0 }
+    }
+
+    /// A count of series with the first ``posterLimit`` of them.
+    /// - Parameters:
+    ///   - ids: The series, in display order.
+    ///   - titleByID: The watched titles.
+    /// - Returns: The group.
+    static func group(_ ids: [UUID], titleByID: [UUID: TitleRow]) -> ReviewSeriesGroup {
+        ReviewSeriesGroup(count: ids.count, titles: ids.prefix(posterLimit).compactMap { titleByID[$0] }.map(reviewTitle))
+    }
+
+    /// Episodes aired in the year and watched in it; fresh when watched on the air day or the day after.
+    /// - Parameters:
+    ///   - kept: The kept viewings of the year.
+    ///   - year: The year.
+    ///   - titleByID: The watched titles.
+    /// - Returns: The counts, or nil when no such episode was watched.
+    static func fresh(_ kept: [ReviewViewing], year: Int, titleByID: [UUID: TitleRow]) -> ReviewFresh? {
+        let prefix = String(format: "%04d-", year)
+        let ofYear = Dictionary(grouping: kept.filter { $0.isEpisode && ($0.airDate?.hasPrefix(prefix) ?? false) }, by: \.item)
+        guard !ofYear.isEmpty else { return nil }
+        let fresh = ofYear.values.compactMap { viewings in
+            viewings.first { viewing in
+                viewing.airDate.map { (0...1).contains(CalendarDay.daysBetween($0, viewing.day)) } ?? false
+            }
+        }
+        let bySeries = Dictionary(grouping: fresh, by: \.titleID).compactMap { id, list in titleByID[id].map { ($0, list.count) } }
+        let top = bySeries.max { ($0.1, $1.0.name) < ($1.1, $0.0.name) }
+        return ReviewFresh(count: fresh.count, of: ofYear.count, top: top.map { reviewTitle($0.0) }, topCount: top?.1 ?? 0)
     }
 
     // MARK: Lists
