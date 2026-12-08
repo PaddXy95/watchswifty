@@ -35,6 +35,33 @@ struct ReviewStreak: Equatable, Sendable {
     let to: String
 }
 
+/// „Bewertet“: the user's ratings of the titles watched in the year.
+struct ReviewRatings: Equatable, Sendable {
+    /// Rated titles watched in the year.
+    let count: Int
+    /// Mean rating, rounded to one decimal.
+    let average: Double
+    /// The highest rating among them.
+    let bestRating: Int
+    /// Titles with `bestRating`, most minutes first (at most ``YearReviewService/bestLimit``).
+    let best: [ReviewTitle]
+}
+
+/// Viewings of episodes and movies that had been watched on an earlier day.
+struct ReviewRewatch: Equatable, Sendable {
+    let count: Int
+    let minutes: Int
+    /// The title with the most such viewings (ties: more minutes).
+    let top: ReviewTitle?
+}
+
+/// „Zeitreise“: the oldest title watched in the year.
+struct ReviewOldest: Equatable, Sendable {
+    let title: ReviewTitle
+    /// Its release year.
+    let year: Int
+}
+
 /// Everything the „Jahresrückblick“ shows for one year, computed from the year's viewings after the catch-up filter
 /// (spec `2026-12-08-year-review-design.md`).
 struct YearReview: Equatable, Sendable {
@@ -58,6 +85,21 @@ struct YearReview: Equatable, Sendable {
     var recordDay: ReviewDay? = nil
     /// Longest run of consecutive days with viewings, from 2 days on.
     var streak: ReviewStreak? = nil
+    /// Series by minutes (as „Längste Serien“), at most ``YearReviewService/listLimit``.
+    var topSeries: [TopSeries] = []
+    /// Movies by rating (unrated last), then minutes, at most ``YearReviewService/listLimit``.
+    var movies: [MovieStat] = []
+    /// Genres by minutes, at most ``YearReviewService/listLimit``.
+    var genres: [GenreStat] = []
+    /// Services by minutes, all of them.
+    var services: [ServiceShare] = []
+    /// Nil when no title watched in the year is rated.
+    var ratings: ReviewRatings? = nil
+    var rewatch = ReviewRewatch(count: 0, minutes: 0, top: nil)
+    /// Nil when no watched title has a release year.
+    var oldest: ReviewOldest? = nil
+    /// The decade (e.g. 2010) whose titles got the most viewings; ties: the later decade.
+    var topDecade: Int? = nil
 }
 
 /// One viewing of the review: a dated watch with its runtime (nil = unknown) and episode details.
@@ -89,6 +131,10 @@ struct YearReviewService {
 
     /// More than 16 hours on one day cannot have been watched that day.
     static let catchUpMinutes = 16 * 60
+    /// Length of the top lists (series, movies, genres).
+    static let listLimit = 5
+    /// Titles shown with the best rating.
+    static let bestLimit = 4
 
     /// The review of `year`.
     /// - Parameters:
@@ -124,7 +170,103 @@ struct YearReviewService {
         }
         review.recordDay = Self.recordDay(kept, titleByID: titleByID)
         review.streak = Self.streak(days)
+        let ratingByTitle = try await EntryRow.all(userID: userID, titleIDs: Array(Set(kept.map(\.titleID))), on: db)
+            .compactMapValues(\.rating)
+        Self.addLists(to: &review, kept: kept, titleByID: titleByID, ratingByTitle: ratingByTitle)
+        review.rewatch = Self.rewatch(kept, all: all, titleByID: titleByID)
         return review
+    }
+
+    // MARK: Lists
+
+    /// Fills top series, movies, genres, services, ratings, oldest title and top decade.
+    /// - Parameters:
+    ///   - review: The review to fill.
+    ///   - kept: The kept viewings of the year.
+    ///   - titleByID: The watched titles.
+    ///   - ratingByTitle: The user's ratings of the watched titles.
+    static func addLists(to review: inout YearReview, kept: [ReviewViewing], titleByID: [UUID: TitleRow],
+                         ratingByTitle: [UUID: Int]) {
+        var minutesByTitle: [UUID: Int] = [:]
+        var countByTitle: [UUID: Int] = [:]
+        var services: [StreamingService?: ServiceShare] = [:]
+        var genres: [Genre: (stat: GenreStat, series: Set<UUID>, movies: Set<UUID>)] = [:]
+        var decades: [Int: Int] = [:]
+        for viewing in kept {
+            let minutes = viewing.minutes ?? 0
+            minutesByTitle[viewing.titleID, default: 0] += minutes
+            countByTitle[viewing.titleID, default: 0] += 1
+            let share = services[viewing.service] ?? ServiceShare(service: viewing.service, minutes: 0)
+            services[viewing.service] = ServiceShare(service: viewing.service, minutes: share.minutes + minutes,
+                                                     episodes: share.episodes + (viewing.isEpisode ? 1 : 0),
+                                                     movies: share.movies + (viewing.isEpisode ? 0 : 1))
+            guard let title = titleByID[viewing.titleID] else { continue }
+            for genre in title.genreList ?? [] {
+                var entry = genres[genre] ?? (GenreStat(genre: genre), [], [])
+                if viewing.isEpisode {
+                    entry.stat.seriesMinutes += minutes
+                    entry.series.insert(viewing.titleID)
+                } else {
+                    entry.stat.movieMinutes += minutes
+                    entry.movies.insert(viewing.titleID)
+                }
+                genres[genre] = entry
+            }
+            if let year = title.year { decades[year / 10 * 10, default: 0] += 1 }
+        }
+        let watched = minutesByTitle.keys.compactMap { titleByID[$0] }
+        review.topSeries = watched.filter { $0.kind == .tv }.map { title in
+            TopSeries(tmdbID: title.tmdbID, name: title.name, posterPath: title.posterPath, episodes: countByTitle[title.id] ?? 0,
+                      minutes: minutesByTitle[title.id] ?? 0, rating: ratingByTitle[title.id])
+        }.sorted { ($0.minutes, $0.episodes, $1.name, $1.tmdbID) > ($1.minutes, $1.episodes, $0.name, $0.tmdbID) }
+            .prefix(listLimit).map { $0 }
+        review.movies = watched.filter { $0.kind == .movie }.map { title in
+            MovieStat(tmdbID: title.tmdbID, name: title.name, posterPath: title.posterPath, watches: countByTitle[title.id] ?? 0,
+                      minutes: minutesByTitle[title.id] ?? 0, rating: ratingByTitle[title.id])
+        }.sorted { ($0.rating ?? 0, $0.minutes, $1.name, $1.tmdbID) > ($1.rating ?? 0, $1.minutes, $0.name, $0.tmdbID) }
+            .prefix(listLimit).map { $0 }
+        review.genres = genres.values.map { entry in
+            var stat = entry.stat
+            stat.series = entry.series.count
+            stat.movies = entry.movies.count
+            return stat
+        }.sorted { ($0.seriesMinutes + $0.movieMinutes, $1.genre.label) > ($1.seriesMinutes + $1.movieMinutes, $0.genre.label) }
+            .prefix(listLimit).map { $0 }
+        review.services = services.values
+            .sorted { ($0.minutes, $0.episodes + $0.movies, $1.service?.label ?? "") > ($1.minutes, $1.episodes + $1.movies, $0.service?.label ?? "") }
+
+        let rated = watched.compactMap { title in ratingByTitle[title.id].map { (title: title, rating: $0) } }
+        if let bestRating = rated.map(\.rating).max() {
+            let average = Double(rated.reduce(0) { $0 + $1.rating }) / Double(rated.count)
+            review.ratings = ReviewRatings(
+                count: rated.count, average: (average * 10).rounded() / 10, bestRating: bestRating,
+                best: rated.filter { $0.rating == bestRating }.map(\.title)
+                    .sorted { (minutesByTitle[$0.id] ?? 0, $1.name) > (minutesByTitle[$1.id] ?? 0, $0.name) }
+                    .prefix(bestLimit).map(reviewTitle))
+        }
+        if let oldest = watched.filter({ $0.year != nil }).min(by: { ($0.year ?? 0, $0.name) < ($1.year ?? 0, $1.name) }),
+           let year = oldest.year {
+            review.oldest = ReviewOldest(title: reviewTitle(oldest), year: year)
+        }
+        review.topDecade = decades.max { ($0.value, $0.key) < ($1.value, $1.key) }?.key
+    }
+
+    /// Kept viewings of an episode or movie that had a dated watch on an earlier day (any year, before the filter).
+    /// - Parameters:
+    ///   - kept: The kept viewings of the year.
+    ///   - all: All dated viewings of the user.
+    ///   - titleByID: The watched titles.
+    /// - Returns: Count, minutes and the title with the most rewatches.
+    static func rewatch(_ kept: [ReviewViewing], all: [ReviewViewing], titleByID: [UUID: TitleRow]) -> ReviewRewatch {
+        var firstDay: [UUID: String] = [:]
+        for viewing in all where firstDay[viewing.item].map({ viewing.day < $0 }) ?? true { firstDay[viewing.item] = viewing.day }
+        let rewatched = kept.filter { viewing in firstDay[viewing.item].map { $0 < viewing.day } ?? false }
+        let byTitle = Dictionary(grouping: rewatched, by: \.titleID).map { titleID, list in
+            (titleID: titleID, count: list.count, minutes: list.reduce(0) { $0 + ($1.minutes ?? 0) })
+        }
+        let top = byTitle.max { ($0.count, $0.minutes) < ($1.count, $1.minutes) }.flatMap { titleByID[$0.titleID] }
+        return ReviewRewatch(count: rewatched.count, minutes: rewatched.reduce(0) { $0 + ($1.minutes ?? 0) },
+                             top: top.map(reviewTitle))
     }
 
     // MARK: Filter and totals

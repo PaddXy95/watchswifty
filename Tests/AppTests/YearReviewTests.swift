@@ -161,6 +161,119 @@ struct YearReviewTests {
         }
     }
 
+    // MARK: Task 2 – lists, ratings, rewatches, time travel
+
+    func rate(_ app: Application, _ user: User, _ title: Title, _ rating: Int) async throws {
+        try await WatchService(db: app.db).setRating(userID: user.requireID(), titleID: title.requireID(), rating: rating)
+    }
+
+    @Test func topSeriesAndMovies() async throws {
+        try await withTestApp { app in
+            let user = try await createUser(app, "pat")
+            let nine = try await seedMovie(app, tmdbID: 1, name: "Neun", runtime: 100)
+            let seven = try await seedMovie(app, tmdbID: 2, name: "Sieben", runtime: 200)
+            let unrated = try await seedMovie(app, tmdbID: 3, name: "Ohne", runtime: 300)
+            try await rate(app, user, nine, 9)
+            try await rate(app, user, seven, 7)
+            for (index, movie) in [nine, seven, unrated].enumerated() { try await watch(app, user, movie, on: "2026-02-0\(index + 1)") }
+            var shows: [Title] = []
+            for index in 1...6 { shows.append(try await series(app, 10 + index, "S\(index)", episodes: index, runtime: 30)) }
+            for show in shows {
+                let count = try await Episode.query(on: app.db).filter(\.$title.$id == show.requireID()).count()
+                for number in 1...count { try await watch(app, user, show, try await episode(app, show, 1, number), on: "2026-03-0\(number)") }
+            }
+
+            let result = try await review(app, user, 2026)
+            #expect(result.movies.map(\.name) == ["Neun", "Sieben", "Ohne"])
+            #expect(result.movies.first?.rating == 9)
+            #expect(result.topSeries.map(\.name) == ["S6", "S5", "S4", "S3", "S2"])
+            #expect(result.topSeries.first?.minutes == 180)
+            #expect(result.topSeries.first?.episodes == 6)
+        }
+    }
+
+    @Test func genresAndServices() async throws {
+        try await withTestApp { app in
+            let user = try await createUser(app, "pat")
+            let crime = try await seedMovie(app, tmdbID: 1, runtime: 100, genres: "drama,crime")
+            let drama = try await seedMovie(app, tmdbID: 2, runtime: 50, genres: "drama")
+            try await watch(app, user, crime, on: "2026-02-01", service: .netflix)
+            try await watch(app, user, drama, on: "2026-02-02", service: .wow)
+
+            let result = try await review(app, user, 2026)
+            #expect(result.genres.map(\.genre) == [.drama, .crime])
+            #expect(result.genres.first?.movieMinutes == 150)
+            #expect(result.genres.first?.movies == 2)
+            #expect(result.services.map(\.service) == [.netflix, .wow])
+            #expect(result.services.first?.minutes == 100)
+        }
+    }
+
+    @Test func ratingsAverage() async throws {
+        try await withTestApp { app in
+            let user = try await createUser(app, "pat")
+            let a = try await seedMovie(app, tmdbID: 1, name: "A", runtime: 100)
+            let b = try await seedMovie(app, tmdbID: 2, name: "B", runtime: 200)
+            let c = try await seedMovie(app, tmdbID: 3, name: "C", runtime: 100)
+            let old = try await seedMovie(app, tmdbID: 4, name: "Alt", runtime: 100)
+            for (title, rating) in [(a, 10), (b, 10), (c, 7), (old, 1)] { try await rate(app, user, title, rating) }
+            try await watch(app, user, a, on: "2026-01-01")
+            try await watch(app, user, b, on: "2026-01-02")
+            try await watch(app, user, c, on: "2026-01-03")
+            try await watch(app, user, old, on: "2025-01-03")
+
+            let ratings = try #require(try await review(app, user, 2026).ratings)
+            #expect(ratings.count == 3)
+            #expect(ratings.average == 9.0)
+            #expect(ratings.bestRating == 10)
+            #expect(ratings.best.map(\.name) == ["B", "A"])
+        }
+    }
+
+    @Test func noRatingsNoCard() async throws {
+        try await withTestApp { app in
+            let user = try await createUser(app, "pat")
+            try await watch(app, user, try await seedMovie(app, tmdbID: 1, runtime: 90), on: "2026-01-01")
+            #expect(try await review(app, user, 2026).ratings == nil)
+        }
+    }
+
+    @Test func rewatchCountsEarlierDays() async throws {
+        try await withTestApp { app in
+            let user = try await createUser(app, "pat")
+            let movie = try await seedMovie(app, tmdbID: 1, name: "Film", runtime: 100)
+            let show = try await series(app, 2, "Serie", episodes: 2, runtime: 30)
+            let first = try await episode(app, show, 1, 1)
+            try await watch(app, user, movie, on: "2025-05-01")
+            try await watch(app, user, movie, on: "2026-02-01")
+            try await watch(app, user, show, first, on: "2026-03-01")
+            try await watch(app, user, show, first, on: "2026-03-05")
+            try await watch(app, user, show, try await episode(app, show, 1, 2), on: "2026-03-05")
+
+            let rewatch = try await review(app, user, 2026).rewatch
+            #expect(rewatch.count == 2)
+            #expect(rewatch.minutes == 130)
+            #expect(rewatch.top?.name == "Film")
+        }
+    }
+
+    @Test func oldestAndDecade() async throws {
+        try await withTestApp { app in
+            let user = try await createUser(app, "pat")
+            for (tmdbID, year) in [(1, 1997), (2, 2012), (3, 2014)] {
+                let movie = try await seedMovie(app, tmdbID: tmdbID, name: "F\(year)", runtime: 90)
+                movie.year = year
+                try await movie.save(on: app.db)
+                try await watch(app, user, movie, on: "2026-0\(tmdbID)-01")
+            }
+
+            let result = try await review(app, user, 2026)
+            #expect(result.oldest?.year == 1997)
+            #expect(result.oldest?.title.name == "F1997")
+            #expect(result.topDecade == 2010)
+        }
+    }
+
     @Test func pastYearHasNoAsOf() async throws {
         try await withTestApp { app in
             let user = try await createUser(app, "pat")
