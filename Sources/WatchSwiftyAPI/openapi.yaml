@@ -2905,8 +2905,8 @@ components:
           description: Release year.
     YearReview:
       type: object
-      required: [year, period, activeDays, excludedViewings, excludedDays, months, weekdays, topSeries, movies, genres,
-                 services, rewatch, newSeries, finishedSeries, binges]
+      required: [year, period, activeDays, excludedViewings, excludedDuplicates, excludedDays, months, weekdays, topSeries,
+                 movies, genres, services, rewatch, newSeries, finishedSeries, binges]
       properties:
         year:
           type: integer
@@ -2921,8 +2921,13 @@ components:
           type: integer
         excludedViewings:
           type: integer
+          description: Viewings of the year left out by the filter.
         excludedDays:
           type: integer
+          description: Catch-up days left out (more than 16 hours).
+        excludedDuplicates:
+          type: integer
+          description: Of `excludedViewings`, repeated viewings of the same episode or movie on one day.
         months:
           type: array
           description: Minutes per month, January first (12 entries).

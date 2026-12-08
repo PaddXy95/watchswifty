@@ -16,7 +16,7 @@ Nachtrag-Tag; alle Sichtungen dieses Tages fallen aus dem Rückblick. Dieselbe F
 Tag zählt im Rückblick einmal *(Claude: fängt doppelte Klicks ab; vor der 16-Stunden-Prüfung angewendet)*. Nachträge
 zählen damit wie Sichtungen ohne Datum: gar nicht – auch nicht in Gesamtzeit, Listen und Monaten *(Claude: sie gehören
 vermutlich gar nicht in dieses Jahr)*. Ein dezenter Hinweis nennt, wie viele Sichtungen an wie vielen Tagen
-herausgefiltert wurden. Die Statistikseite bleibt unverändert. Unbekannte Laufzeiten zählen bei der Prüfung als 0.
+herausgefiltert wurden und wie viele doppelt abgehakte Sichtungen wegfielen – nur die Ursachen, die vorkamen. Die Statistikseite bleibt unverändert. Unbekannte Laufzeiten zählen bei der Prüfung als 0.
 
 Bulk-Markierungen („Ganze Staffel“, „Ganze Serie“, „Bis hier gesehen“) sind schon heute ohne Datum und spielen keine
 Rolle.
@@ -39,9 +39,12 @@ Sichtungen des Jahres.
    Staffel mit mindestens 6 erschienenen regulären Folgen, deren Folgen alle im Jahr gesehen wurden, mit dem kürzesten
    Abstand erste–letzte Folge (höchstens 7 Tage; Gleichstand: mehr Folgen); dazu die zweitschnellste.
 8. **Lieblingstag:** Zeit pro Wochentag (Mo–So), stärkster Tag hervorgehoben.
-9. **Neu und fertig:** Serien, deren erste datierte Sichtung überhaupt im Jahr liegt (Anzahl, bis 8 Poster); Serien,
-   die komplett gesehen sind (jede erschienene reguläre Folge mindestens einmal, Regel von „Meistgesehene Serien“)
-   und deren letzte datierte Sichtung im Jahr liegt; Wiederholungen (Sichtungen von Folgen/Filmen, die schon an einem
+9. **Neu und fertig:** Serien, deren erste datierte Sichtung überhaupt im Jahr liegt und die weder Sichtungen ohne
+   Datum noch Sichtungen an einem Nachtrag-Tag des Jahres haben (beides heißt: schon vorher gesehen; Anzahl, bis 8
+   Poster); Serien, die im Jahr komplett wurden: jede bis Jahresende (bzw. heute) erschienene reguläre Folge mindestens
+   einmal gesehen, und der Tag, an dem die letzte noch fehlende Folge erstmals gesehen wurde, liegt im Jahr und ist
+   kein Nachtrag-Tag *(Claude, nach dem Review: so ändert sich ein vergangener Rückblick nicht, wenn später eine neue
+   Staffel erscheint; Binge zählt ebenso nur bis Jahresende erschienene Folgen)*; Wiederholungen (Sichtungen von Folgen/Filmen, die schon an einem
    früheren Tag gesehen wurden) mit dem häufigsten Titel.
 10. **Dein Geschmack:** Top 5 Genres nach Zeit (ein Titel zählt bei jedem Genre), Dienste mit Anteil an der Zeit.
 11. **Bewertet und aktuell:** Durchschnitt der Bewertungen der im Jahr gesehenen bewerteten Titel, die Titel mit der

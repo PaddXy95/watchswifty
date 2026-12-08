@@ -64,6 +64,11 @@ struct YearReviewPage: HTML {
                     small { " Min." }
                 }
             }
+            if let delta = review.previous.flatMap({ formatDelta(period.minutes, $0.minutes) }) {
+                p(.class(delta.hasPrefix("+") ? "review-delta up" : delta.hasPrefix("−") ? "review-delta down" : "review-delta")) {
+                    "\(delta) Zeit\(compare)"
+                }
+            }
             p(.class("review-lead")) { introText }
             div(.class("review-tiles")) {
                 StatTile(value: groupedThousands(period.episodes), caption: period.episodes == 1 ? "Folge" : "Folgen",
@@ -143,7 +148,7 @@ struct YearReviewPage: HTML {
         if let best = months.indices.max(by: { months[$0] < months[$1] }), months[best] > 0 {
             // The running month is not over yet and cannot be the quietest.
             let finished = review.asOf == nil ? months.indices : months.indices.dropLast()
-            let quietest = finished.min { months[$0] < months[$1] }
+            let quietest = finished.min { months[$0] < months[$1] }.flatMap { $0 == best ? nil : $0 }
             ReviewCard(wide: true) {
                 p(.class("review-kicker")) { "Dein Jahr in Monaten" }
                 h2 { "Im \(StatsPage.monthNames[best]) hast du am meisten geschaut" }
@@ -376,12 +381,14 @@ struct YearReviewPage: HTML {
 
     /// Viewings the catch-up filter left out; nothing when none were.
     @HTMLBuilder private var filterNote: some HTML {
-        let excluded = review.excludedViewings
-        if excluded > 0 {
-            p(.class("muted review-small review-note")) {
-                excluded == 1 ? "1 Sichtung ist nicht enthalten" : "\(groupedThousands(excluded)) Sichtungen sind nicht enthalten"
-                ": Nachträge (Tage mit mehr als 16 Std.) und doppelt abgehakte Folgen."
-            }
+        let duplicates = review.excludedDuplicates
+        let catchUp = review.excludedViewings - duplicates
+        let parts = (catchUp > 0 && review.excludedDays > 0
+                     ? ["\(countLabel(catchUp, "Sichtung", "Sichtungen")) an \(countLabel(review.excludedDays, "Tag", "Tagen")) mit mehr als 16 Std. (Nachträge)"]
+                     : [])
+            + (duplicates > 0 ? [duplicates == 1 ? "1 doppelt abgehakte Sichtung" : "\(groupedThousands(duplicates)) doppelt abgehakte Sichtungen"] : [])
+        if !parts.isEmpty {
+            p(.class("muted review-small review-note")) { "Nicht enthalten: " + parts.joined(separator: " und ") + "." }
         }
     }
 

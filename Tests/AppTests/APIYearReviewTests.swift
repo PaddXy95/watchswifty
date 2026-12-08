@@ -15,6 +15,7 @@ struct APIYearReviewTests {
         let period: Period
         let excludedViewings: Int
         let excludedDays: Int
+        let excludedDuplicates: Int
         let months: [Int]
         let weekdays: [Int]
         let recordDay: Day?
@@ -52,6 +53,7 @@ struct APIYearReviewTests {
             #expect(review.period.minutes == 180)
             #expect(review.excludedViewings == 17)
             #expect(review.excludedDays == 1)
+            #expect(review.excludedDuplicates == 0)
             #expect(review.months.count == 12)
             #expect(review.weekdays.count == 7)
             #expect(review.recordDay?.date == "2026-03-18")

@@ -362,6 +362,64 @@ struct YearReviewTests {
         }
     }
 
+    // MARK: Final review fixes
+
+    @Test func seriesWithEarlierUndatedOrCatchUpWatchesAreNotNew() async throws {
+        try await withTestApp { app in
+            let user = try await createUser(app, "pat")
+            let undated = try await series(app, 1, "Ohne Datum", episodes: 2, runtime: 30)
+            let caughtUp = try await series(app, 2, "Nachgetragen", episodes: 18, runtime: 60)
+            let fresh = try await series(app, 3, "Neu", episodes: 1, runtime: 30)
+            try await watchAll(app, user, undated, on: [nil, "2026-03-01"])
+            try await watchAll(app, user, caughtUp, on: Array(repeating: "2026-04-01", count: 17) + ["2026-04-05"])
+            try await watchAll(app, user, fresh, on: ["2026-05-01"])
+
+            let result = try await review(app, user, 2026)
+            #expect(result.newSeries.titles.map(\.name) == ["Neu"])
+        }
+    }
+
+    @Test func pastYearKeepsFinishedSeriesAndBinges() async throws {
+        try await withTestApp { app in
+            let user = try await createUser(app, "pat")
+            // Season 1 (6 episodes) watched completely in July 2025; a seventh episode airs in 2026 and is unwatched.
+            let show = try await seedSeries(app, tmdbID: 1, name: "Läuft weiter", seasons: [1: 7],
+                                            airDates: ["1x7": "2026-03-01"], runtime: 30)
+            try await watchAll(app, user, show, on: ["2025-07-01", "2025-07-01", "2025-07-01", "2025-07-02", "2025-07-02", "2025-07-02"])
+            try await watch(app, user, show, try await episode(app, show, 1, 1), on: "2026-02-01")   // rewatch in 2026
+
+            let past = try await review(app, user, 2025)
+            #expect(past.finishedSeries.titles.map(\.name) == ["Läuft weiter"])
+            #expect(past.binges.map(\.episodes) == [6])
+            #expect(try await review(app, user, 2026).finishedSeries.count == 0)
+        }
+    }
+
+    @Test func seriesCompletedOnACatchUpDayIsNotFinished() async throws {
+        try await withTestApp { app in
+            let user = try await createUser(app, "pat")
+            let show = try await series(app, 1, "Nachtrag", episodes: 18, runtime: 60)
+            try await watchAll(app, user, show, on: ["2026-03-01"] + Array(repeating: "2026-04-01", count: 17))
+            #expect(try await review(app, user, 2026).finishedSeries.count == 0)
+        }
+    }
+
+    @Test func duplicatesCountedApart() async throws {
+        try await withTestApp { app in
+            let user = try await createUser(app, "pat")
+            let show = try await series(app, 1, "Nachtrag", episodes: 17, runtime: 60)
+            let movie = try await seedMovie(app, tmdbID: 2, runtime: 90)
+            try await watchAll(app, user, show, on: Array(repeating: "2026-03-01", count: 17))
+            try await watch(app, user, movie, on: "2026-03-05")
+            try await watch(app, user, movie, on: "2026-03-05")
+
+            let result = try await review(app, user, 2026)
+            #expect(result.excludedViewings == 18)
+            #expect(result.excludedDuplicates == 1)
+            #expect(result.excludedDays == 1)
+        }
+    }
+
     @Test func pastYearHasNoAsOf() async throws {
         try await withTestApp { app in
             let user = try await createUser(app, "pat")

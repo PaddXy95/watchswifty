@@ -1,4 +1,5 @@
 @testable import App
+import Elementary
 import Fluent
 import Testing
 import VaporTesting
@@ -59,7 +60,7 @@ struct YearReviewPageTests {
 
             let (_, body) = try await page(app, headers, "/stats/rueckblick?year=2026")
             #expect(body.contains("Für 2026 gibt es nichts zurückzublicken."))
-            #expect(body.contains("17 Sichtungen sind nicht enthalten"))
+            #expect(body.contains("Nicht enthalten: 17 Sichtungen an 1 Tag"))
         }
     }
 
@@ -109,6 +110,50 @@ struct YearReviewPageTests {
             #expect(body.contains("am ruhigsten war der März"))
             #expect(!body.contains("am ruhigsten war der November"))
         }
+    }
+
+    @Test func filterNoteNamesDaysAndCauses() async throws {
+        try await withTestApp { app in
+            let user = try await createUser(app, "pat")
+            let headers = try await login(app, "pat")
+            let show = try await seedSeries(app, tmdbID: 1, seasons: [1: 17], runtime: 60)
+            let movie = try await seedMovie(app, tmdbID: 2, runtime: 90)
+            for number in 1...17 { try await watch(app, user, show, try await episode(app, show, 1, number), on: "2026-03-01") }
+            try await watch(app, user, movie, on: "2026-03-05")
+
+            let (_, catchUp) = try await page(app, headers, "/stats/rueckblick?year=2026")
+            #expect(catchUp.contains("Nicht enthalten: 17 Sichtungen an 1 Tag mit mehr als 16 Std. (Nachträge)."))
+            #expect(!catchUp.contains("doppelt"))
+
+            try await watch(app, user, movie, on: "2026-03-05")
+            let (_, both) = try await page(app, headers, "/stats/rueckblick?year=2026")
+            #expect(both.contains("Nicht enthalten: 17 Sichtungen an 1 Tag mit mehr als 16 Std. (Nachträge) und 1 doppelt abgehakte Sichtung."))
+        }
+    }
+
+    @Test func introShowsTimeChange() async throws {
+        try await withTestApp { app in
+            let user = try await createUser(app, "pat")
+            let headers = try await login(app, "pat")
+            let movie = try await seedMovie(app, tmdbID: 1, runtime: 100)
+            let long = try await seedMovie(app, tmdbID: 2, runtime: 150)
+            try await watch(app, user, movie, on: "2025-02-01")
+            try await watch(app, user, long, on: "2026-02-01")
+
+            let (_, body) = try await page(app, headers, "/stats/rueckblick?year=2026")
+            #expect(body.contains(#"<p class="review-delta up">+50 % Zeit ggü. 2025</p>"#))
+        }
+    }
+
+    @Test func quietestMonthIsNotTheBestMonth() {
+        var review = YearReview(year: 2026)
+        review.asOf = "2026-02-10"
+        review.period = PeriodStats(movies: 1, series: 0, episodes: 0, minutes: 630, unknownRuntime: 0)
+        review.months[0] = 600
+        review.months[1] = 30
+        let html = YearReviewPage(navContext: NavContext(username: "pat", isAdmin: false, active: .stats), review: review).render()
+        #expect(html.contains("Im Januar hast du am meisten geschaut"))
+        #expect(!html.contains("am ruhigsten"))
     }
 
     @Test func statsPageLinksReview() async throws {

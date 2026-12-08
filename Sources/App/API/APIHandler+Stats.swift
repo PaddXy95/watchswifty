@@ -80,6 +80,7 @@ extension APIHandler {
         return .ok(.init(body: .json(.init(
             year: review.year, asOf: review.asOf, period: period(review.period), previous: review.previous.map(period),
             activeDays: review.activeDays, excludedViewings: review.excludedViewings, excludedDays: review.excludedDays,
+            excludedDuplicates: review.excludedDuplicates,
             months: review.months, weekdays: review.weekdays,
             recordDay: review.recordDay.map {
                 .init(date: $0.date, minutes: $0.minutes, episodes: $0.episodes, movies: $0.movies, main: title($0.main),

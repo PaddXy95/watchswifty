@@ -106,6 +106,8 @@ struct YearReview: Equatable, Sendable {
     var excludedViewings = 0
     /// Catch-up days left out (more than 16 hours).
     var excludedDays = 0
+    /// Of `excludedViewings`: repeated clicks of the same episode or movie on one day.
+    var excludedDuplicates = 0
     /// Minutes per month, January first (12 entries).
     var months = Array(repeating: 0, count: 12)
     /// Minutes per weekday, Monday first (7 entries).
@@ -204,7 +206,8 @@ struct YearReviewService {
             if !previous.isEmpty { review.previous = Self.period(previous) }
         }
         review.excludedViewings = current.excludedViewings
-        review.excludedDays = current.excludedDays
+        review.excludedDuplicates = current.excludedDuplicates
+        review.excludedDays = current.catchUpDays.count
         let days = Set(kept.map(\.day))
         review.activeDays = days.count
         for viewing in kept {
@@ -218,7 +221,8 @@ struct YearReviewService {
             .compactMapValues(\.rating)
         Self.addLists(to: &review, kept: kept, titleByID: titleByID, ratingByTitle: ratingByTitle)
         review.rewatch = Self.rewatch(kept, all: all, titleByID: titleByID)
-        try await addSeriesProgress(to: &review, kept: kept, all: all, titleByID: titleByID, userID: userID)
+        try await addSeriesProgress(to: &review, kept: kept, all: all, catchUpDays: current.catchUpDays, titleByID: titleByID,
+                                    userID: userID)
         review.fresh = Self.fresh(kept, year: year, titleByID: titleByID)
         return review
     }
@@ -227,28 +231,37 @@ struct YearReviewService {
 
     /// Fills new and finished series and the binge seasons.
     ///
-    /// Counted episodes follow `StatsService.completedSeries`: regular (season ≥ 1), aired by today, still returned by
-    /// the title's latest refresh. Completeness uses every watch of the series, undated ones included.
+    /// Counted episodes follow `StatsService.completedSeries`: regular (season ≥ 1), aired by the end of the year (or
+    /// today), still returned by the title's latest refresh – so a past year's review does not change when a new season
+    /// airs. A series is new when it has no undated watch, no dated watch before the year and none on a catch-up day of
+    /// the year (all of which mean it was seen before). It is finished in the year when the day it became complete
+    /// (the latest first watch of its counted episodes; undated watches count as earlier) lies in the year and is not a
+    /// catch-up day.
     /// - Parameters:
     ///   - review: The review to fill.
     ///   - kept: The kept viewings of the year.
     ///   - all: All dated viewings of the user.
+    ///   - catchUpDays: The year's catch-up days.
     ///   - titleByID: The watched titles.
     ///   - userID: The user.
     /// - Throws: Database errors.
     private func addSeriesProgress(to review: inout YearReview, kept: [ReviewViewing], all: [ReviewViewing],
-                                   titleByID: [UUID: TitleRow], userID: UUID) async throws {
+                                   catchUpDays: Set<String>, titleByID: [UUID: TitleRow], userID: UUID) async throws {
         let yearStart = String(format: "%04d-01-01", review.year)
         let keptEpisodes = kept.filter(\.isEpisode)
         let seriesIDs = Array(Set(keptEpisodes.map(\.titleID)))
         guard !seriesIDs.isEmpty else { return }
 
-        var firstDay: [UUID: String] = [:], lastDay: [UUID: String] = [:]
-        for viewing in all where viewing.isEpisode {
-            if firstDay[viewing.titleID].map({ viewing.day < $0 }) ?? true { firstDay[viewing.titleID] = viewing.day }
-            if lastDay[viewing.titleID].map({ viewing.day > $0 }) ?? true { lastDay[viewing.titleID] = viewing.day }
+        let yearEnd = String(format: "%04d-12-31", review.year)
+        let seriesWatches = try await WatchRow.all(userID: userID, episodesOnly: true, titleIDs: seriesIDs, on: db)
+        var firstDay: [UUID: String] = [:]
+        var seenBefore: Set<UUID> = []
+        for watch in seriesWatches {
+            guard let day = watch.watchedOn else { seenBefore.insert(watch.titleID); continue }
+            if catchUpDays.contains(day) { seenBefore.insert(watch.titleID) }
+            if firstDay[watch.titleID].map({ day < $0 }) ?? true { firstDay[watch.titleID] = day }
         }
-        let newIDs = seriesIDs.filter { (firstDay[$0] ?? yearStart) >= yearStart }
+        let newIDs = seriesIDs.filter { !seenBefore.contains($0) && (firstDay[$0] ?? yearStart) >= yearStart }
             .sorted { (firstDay[$0] ?? "", titleByID[$0]?.name ?? "") < (firstDay[$1] ?? "", titleByID[$1]?.name ?? "") }
         review.newSeries = Self.group(newIDs, titleByID: titleByID)
 
@@ -256,16 +269,23 @@ struct YearReviewService {
             .compactMap { title in title.id.map { ($0, title.refreshedAt) } }, uniquingKeysWith: { a, _ in a })
         let counted = try await Episode.query(on: db).filter(\.$title.$id ~~ seriesIDs).filter(\.$season >= 1).all()
             .filter { episode in
-                (episode.airDate.map { $0 <= today } ?? false) && episode.isCurrent(titleRefreshedAt: refreshedAt[episode.$title.id] ?? nil)
+                (episode.airDate.map { $0 <= min(today, yearEnd) } ?? false) && episode.isCurrent(titleRefreshedAt: refreshedAt[episode.$title.id] ?? nil)
             }
         let countedBySeries = Dictionary(grouping: counted, by: { $0.$title.id })
-        let watchedEpisodes = Set(try await WatchRow.all(userID: userID, episodesOnly: true, titleIDs: seriesIDs, on: db)
-            .compactMap(\.episodeID))
-        let finishedIDs = seriesIDs.filter { id in
-            guard let episodes = countedBySeries[id], !episodes.isEmpty,
-                  let last = lastDay[id], last.hasPrefix(String(format: "%04d-", review.year)) else { return false }
-            return episodes.allSatisfy { $0.id.map(watchedEpisodes.contains) ?? false }
-        }.sorted { (lastDay[$0] ?? "", titleByID[$0]?.name ?? "") < (lastDay[$1] ?? "", titleByID[$1]?.name ?? "") }
+        // First watch per episode; "" for an undated one (earlier than any day).
+        var firstWatch: [UUID: String] = [:]
+        for watch in seriesWatches {
+            guard let episodeID = watch.episodeID else { continue }
+            let day = watch.watchedOn ?? ""
+            if firstWatch[episodeID].map({ day < $0 }) ?? true { firstWatch[episodeID] = day }
+        }
+        var completedOn: [UUID: String] = [:]
+        for (id, episodes) in countedBySeries where !episodes.isEmpty {
+            let days = episodes.compactMap { $0.id.flatMap { firstWatch[$0] } }
+            if days.count == episodes.count, let day = days.max() { completedOn[id] = day }
+        }
+        let finishedIDs = completedOn.filter { $0.value >= yearStart && $0.value <= yearEnd && !catchUpDays.contains($0.value) }.keys
+            .sorted { (completedOn[$0] ?? "", titleByID[$0]?.name ?? "") < (completedOn[$1] ?? "", titleByID[$1]?.name ?? "") }
         review.finishedSeries = Self.group(finishedIDs, titleByID: titleByID)
 
         var earliestKept: [UUID: String] = [:]
@@ -415,8 +435,9 @@ struct YearReviewService {
     /// - Parameters:
     ///   - viewings: All dated viewings of the user.
     ///   - year: The year to keep.
-    /// - Returns: The kept viewings, the number of viewings of the year left out and the number of catch-up days.
-    static func filtered(_ viewings: [ReviewViewing], year: Int) -> (kept: [ReviewViewing], excludedViewings: Int, excludedDays: Int) {
+    /// - Returns: The kept viewings, the viewings of the year left out, how many of those were same-day repeats, and the catch-up days.
+    static func filtered(_ viewings: [ReviewViewing], year: Int)
+        -> (kept: [ReviewViewing], excludedViewings: Int, excludedDuplicates: Int, catchUpDays: Set<String>) {
         let prefix = String(format: "%04d-", year)
         let inYear = viewings.filter { $0.day.hasPrefix(prefix) }
         /// A watched thing on one day.
@@ -430,7 +451,7 @@ struct YearReviewService {
         for viewing in unique { minutesByDay[viewing.day, default: 0] += viewing.minutes ?? 0 }
         let catchUpDays = Set(minutesByDay.filter { $0.value > catchUpMinutes }.keys)
         let kept = unique.filter { !catchUpDays.contains($0.day) }
-        return (kept, inYear.count - kept.count, catchUpDays.count)
+        return (kept, inYear.count - kept.count, inYear.count - unique.count, catchUpDays)
     }
 
     /// Distinct movies and series, episode viewings and minutes (unknown runtimes counted apart).
