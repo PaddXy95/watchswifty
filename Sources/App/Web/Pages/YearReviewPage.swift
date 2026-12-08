@@ -81,6 +81,12 @@ struct YearReviewPage: HTML {
             if let asOf = review.asOf {
                 p(.class("muted review-small")) { "Stand \(Self.longDate(asOf)) – das Jahr läuft noch." }
             }
+            if period.unknownRuntime > 0 {
+                p(.class("muted review-small")) {
+                    period.unknownRuntime == 1 ? "1 Sichtung ohne bekannte Laufzeit ist in der Zeit nicht enthalten."
+                        : "\(groupedThousands(period.unknownRuntime)) Sichtungen ohne bekannte Laufzeit sind in der Zeit nicht enthalten."
+                }
+            }
             filterNote
         }
     }
@@ -131,7 +137,7 @@ struct YearReviewPage: HTML {
         if !review.movies.isEmpty {
             ReviewCard {
                 p(.class("review-kicker")) { countLabel(review.period.movies, "Film", "Filme") }
-                h2 { "Deine besten Filme \(year)" }
+                h2 { review.movies.count == 1 ? "Dein Film \(year)" : "Deine besten Filme \(year)" }
                 RankedList(items: review.movies.map { movie in
                     RankedItem(href: "/movie/\(movie.tmdbID)", posterPath: movie.posterPath, name: movie.name,
                                detail: movie.watches > 1 ? "\(movie.watches)× gesehen"
@@ -172,7 +178,7 @@ struct YearReviewPage: HTML {
             ReviewCard {
                 p(.class("review-kicker")) { "Dein Rekordtag" }
                 div(.class("review-hero")) {
-                    Poster(path: day.main.posterPath, alt: day.main.name, displayWidth: 144)
+                    a(.href(Self.href(day.main))) { Poster(path: day.main.posterPath, alt: day.main.name, displayWidth: 144) }
                     div {
                         h2 { Self.longDate(day.date, weekday: true) }
                         ReviewFigure(value: formatDuration(minutes: day.minutes), caption: "")
@@ -290,7 +296,11 @@ struct YearReviewPage: HTML {
                     }
                     if let top = review.services.first, serviceTotal > 0 {
                         div {
-                            h2 { "\(Self.percent(top.minutes, of: serviceTotal)) % \(top.service?.label ?? "ohne Dienst")" }
+                            if let main = mainService {
+                                h2 { "\(Self.percent(main.minutes, of: serviceTotal)) % \(main.service?.label ?? "")" }
+                            } else {
+                                h2 { "Dienste" }
+                            }
                             div(.class("review-bars")) {
                                 for share in review.services.prefix(ServiceBars.visible) {
                                     ReviewBar(label: share.service?.label ?? "ohne Dienst", value: share.minutes, largest: top.minutes,
@@ -367,9 +377,8 @@ struct YearReviewPage: HTML {
                     if let bestMonth { SummaryItem(caption: "Rekordmonat", value: bestMonth) }
                     if let bestDay { SummaryItem(caption: "Lieblingstag", value: bestDay) }
                     if let genre = review.genres.first { SummaryItem(caption: "Top-Genre", value: genre.genre.label) }
-                    if let service = review.services.first, serviceTotal > 0 {
-                        SummaryItem(caption: "Hauptdienst",
-                                    value: "\(service.service?.label ?? "ohne Dienst") (\(Self.percent(service.minutes, of: serviceTotal)) %)")
+                    if let main = mainService, serviceTotal > 0 {
+                        SummaryItem(caption: "Hauptdienst", value: "\(main.service?.label ?? "") (\(Self.percent(main.minutes, of: serviceTotal)) %)")
                     }
                 }
             }
@@ -403,7 +412,17 @@ struct YearReviewPage: HTML {
         }
     }
 
+    /// The named service with the most minutes („ohne Dienst“ never counts as the main service).
+    private var mainService: ServiceShare? { review.services.first { $0.service != nil && $0.minutes > 0 } }
+
     // MARK: Formatting
+
+    /// Link target of a title: its series or movie page.
+    /// - Parameter title: The title.
+    /// - Returns: `/tv/…` or `/movie/…`.
+    static func href(_ title: ReviewTitle) -> String {
+        title.kind == .movie ? "/movie/\(title.tmdbID)" : "/tv/\(title.tmdbID)"
+    }
 
     /// „7. November“, or „Mittwoch, 18. März“ with the weekday.
     /// - Parameters:
@@ -552,7 +571,7 @@ struct PosterStrip: HTML {
     var body: some HTML {
         div(.class(large ? "review-strip large" : "review-strip")) {
             for title in titles {
-                a(.href(title.kind == .movie ? "/movie/\(title.tmdbID)" : "/tv/\(title.tmdbID)"), .custom(name: "title", value: title.name)) {
+                a(.href(YearReviewPage.href(title)), .custom(name: "title", value: title.name)) {
                     Poster(path: title.posterPath, alt: title.name, displayWidth: large ? 92 : 60)
                 }
             }

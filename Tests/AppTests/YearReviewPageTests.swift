@@ -156,6 +156,48 @@ struct YearReviewPageTests {
         #expect(!html.contains("am ruhigsten"))
     }
 
+    /// Renders the page for a review without a request.
+    func render(_ review: YearReview) -> String {
+        YearReviewPage(navContext: NavContext(username: "pat", isAdmin: false, active: .stats), review: review).render()
+    }
+
+    @Test func unknownRuntimeHint() async throws {
+        try await withTestApp { app in
+            let user = try await createUser(app, "pat")
+            let headers = try await login(app, "pat")
+            try await watch(app, user, try await seedMovie(app, tmdbID: 1, runtime: 0), on: "2026-02-01")
+            let (_, body) = try await page(app, headers, "/stats/rueckblick?year=2026")
+            #expect(body.contains("1 Sichtung ohne bekannte Laufzeit ist in der Zeit nicht enthalten."))
+        }
+    }
+
+    @Test func singleMovieHeading() {
+        var review = YearReview(year: 2026)
+        review.period = PeriodStats(movies: 1, series: 0, episodes: 0, minutes: 90, unknownRuntime: 0)
+        review.movies = [MovieStat(tmdbID: 1, name: "Matrix", posterPath: nil, watches: 1, minutes: 90, rating: nil)]
+        let html = render(review)
+        #expect(html.contains("Dein Film 2026"))
+        #expect(!html.contains("Deine besten Filme"))
+    }
+
+    @Test func namedServiceIsTheMainService() {
+        var review = YearReview(year: 2026)
+        review.period = PeriodStats(movies: 2, series: 0, episodes: 0, minutes: 1000, unknownRuntime: 0)
+        review.services = [ServiceShare(service: nil, minutes: 800, movies: 1), ServiceShare(service: .netflix, minutes: 200, movies: 1)]
+        let html = render(review)
+        #expect(html.contains("<h2>20 % Netflix</h2>"))
+        #expect(html.contains("<strong>Netflix (20 %)</strong>"))
+        #expect(!html.contains("<strong>ohne Dienst"))
+    }
+
+    @Test func recordDayPosterLinksToTitle() {
+        var review = YearReview(year: 2026)
+        review.period = PeriodStats(movies: 0, series: 1, episodes: 2, minutes: 60, unknownRuntime: 0)
+        review.recordDay = ReviewDay(date: "2026-03-18", minutes: 60, episodes: 2, movies: 0,
+                                     main: ReviewTitle(tmdbID: 7, kind: .tv, name: "Dark", posterPath: "/p.jpg"), mainCount: 2, others: [])
+        #expect(render(review).contains(#"<a href="/tv/7"><img class="poster""#))
+    }
+
     @Test func statsPageLinksReview() async throws {
         try await withTestApp { app in
             let user = try await createUser(app, "pat")
