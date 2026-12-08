@@ -252,13 +252,15 @@ struct TitleRow: Sendable {
     let runtime: Int?
     /// See `Title.genres`.
     let genres: String?
+    /// Release year (see `Title.year`).
+    let year: Int?
 
     /// Copies the columns of a loaded title.
     /// - Parameter title: A saved title.
     /// - Throws: An error when the title has no ID.
     init(_ title: Title) throws {
         self.init(id: try title.requireID(), tmdbID: title.tmdbID, kind: title.titleKind, name: title.name,
-                  posterPath: title.posterPath, runtime: title.runtime, genres: title.genres)
+                  posterPath: title.posterPath, runtime: title.runtime, genres: title.genres, year: title.year)
     }
 
     /// Creates a row from its columns.
@@ -270,7 +272,9 @@ struct TitleRow: Sendable {
     ///   - posterPath: The TMDB poster path.
     ///   - runtime: The stored runtime in minutes.
     ///   - genres: The stored genre list.
-    init(id: UUID, tmdbID: Int, kind: TitleKind, name: String, posterPath: String?, runtime: Int?, genres: String?) {
+    ///   - year: The release year.
+    init(id: UUID, tmdbID: Int, kind: TitleKind, name: String, posterPath: String?, runtime: Int?, genres: String?,
+         year: Int? = nil) {
         self.id = id
         self.tmdbID = tmdbID
         self.kind = kind
@@ -278,6 +282,7 @@ struct TitleRow: Sendable {
         self.posterPath = posterPath
         self.runtime = runtime
         self.genres = genres
+        self.year = year
     }
 
     /// The stored genres decoded; nil when not loaded yet.
@@ -306,15 +311,16 @@ struct TitleRow: Sendable {
             let poster_path: String?
             let runtime: Int?
             let genres: String?
+            let year: Int?
         }
         var query = sql.select()
-            .columns("id", "tmdb_id", "kind", "name", "poster_path", "runtime", "genres")
+            .columns("id", "tmdb_id", "kind", "name", "poster_path", "runtime", "genres", "year")
             .from(Title.schema)
             .where(SQLColumn("id"), .in, SQLBind.group(ids))
         if let kind { query = query.where(SQLColumn("kind"), .equal, SQLBind(kind.rawValue)) }
         return try await query.all(decoding: Row.self).map { row in
             TitleRow(id: row.id, tmdbID: row.tmdb_id, kind: TitleKind(rawValue: row.kind) ?? .tv, name: row.name,
-                     posterPath: row.poster_path, runtime: row.runtime, genres: row.genres)
+                     posterPath: row.poster_path, runtime: row.runtime, genres: row.genres, year: row.year)
         }
     }
 
