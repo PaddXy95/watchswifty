@@ -416,7 +416,7 @@ struct YearReviewService {
     ///   - kept: The kept viewings of the year.
     ///   - all: All dated viewings of the user.
     ///   - titleByID: The watched titles.
-    /// - Returns: Count, minutes and the title with the most rewatches.
+    /// - Returns: Count, minutes and the title with the most rewatches (ties: more minutes, then the name).
     static func rewatch(_ kept: [ReviewViewing], all: [ReviewViewing], titleByID: [UUID: TitleRow]) -> ReviewRewatch {
         var firstDay: [UUID: String] = [:]
         for viewing in all where firstDay[viewing.item].map({ viewing.day < $0 }) ?? true { firstDay[viewing.item] = viewing.day }
@@ -424,7 +424,9 @@ struct YearReviewService {
         let byTitle = Dictionary(grouping: rewatched, by: \.titleID).map { titleID, list in
             (titleID: titleID, count: list.count, minutes: list.reduce(0) { $0 + ($1.minutes ?? 0) })
         }
-        let top = byTitle.max { ($0.count, $0.minutes) < ($1.count, $1.minutes) }.flatMap { titleByID[$0.titleID] }
+        // Ties: more minutes, then the name, so web and API name the same title.
+        let top = byTitle.compactMap { entry in titleByID[entry.titleID].map { (title: $0, count: entry.count, minutes: entry.minutes) } }
+            .max { ($0.count, $0.minutes, $1.title.name) < ($1.count, $1.minutes, $0.title.name) }?.title
         return ReviewRewatch(count: rewatched.count, minutes: rewatched.reduce(0) { $0 + ($1.minutes ?? 0) },
                              top: top.map(reviewTitle))
     }

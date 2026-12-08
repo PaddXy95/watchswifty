@@ -420,6 +420,37 @@ struct YearReviewTests {
         }
     }
 
+    // MARK: Review minors
+
+    @Test func rewatchTieBreaksByName() async throws {
+        try await withTestApp { app in
+            let user = try await createUser(app, "pat")
+            for (tmdbID, name) in [(1, "Zulu"), (2, "Alpha"), (3, "Mike")] {
+                let movie = try await seedMovie(app, tmdbID: tmdbID, name: name, runtime: 90)
+                try await watch(app, user, movie, on: "2025-01-0\(tmdbID)")
+                try await watch(app, user, movie, on: "2026-01-0\(tmdbID)")
+            }
+            #expect(try await review(app, user, 2026).rewatch.top?.name == "Alpha")
+        }
+    }
+
+    @Test func otherUsersRatingsAndWatchesDoNotCount() async throws {
+        try await withTestApp { app in
+            let user = try await createUser(app, "pat")
+            let other = try await createUser(app, "kim")
+            let show = try await series(app, 1, "Geteilt", episodes: 2, runtime: 30)
+            try await rate(app, other, show, 10)
+            try await watchAll(app, user, show, on: ["2026-03-01"])
+            try await watchAll(app, other, show, on: ["2026-03-01", "2026-03-02"])
+
+            let result = try await review(app, user, 2026)
+            #expect(result.ratings == nil)
+            #expect(result.finishedSeries.count == 0)
+            #expect(result.topSeries.first?.rating == nil)
+            #expect(result.period.episodes == 1)
+        }
+    }
+
     @Test func pastYearHasNoAsOf() async throws {
         try await withTestApp { app in
             let user = try await createUser(app, "pat")
