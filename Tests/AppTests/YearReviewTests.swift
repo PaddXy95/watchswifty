@@ -451,6 +451,19 @@ struct YearReviewTests {
         }
     }
 
+    @Test func droppedEpisodesDoNotBlockFinished() async throws {
+        try await withTestApp { app in
+            let user = try await createUser(app, "pat")
+            let show = try await series(app, 1, "Umnummeriert", episodes: 2, runtime: 30)
+            let dropped = try await episode(app, show, 1, 2)
+            dropped.lastSeenAt = Date(timeIntervalSinceNow: -3600)   // not returned by the latest refresh
+            try await dropped.save(on: app.db)
+            try await watchAll(app, user, show, on: ["2026-03-01"])
+
+            #expect(try await review(app, user, 2026).finishedSeries.titles.map(\.name) == ["Umnummeriert"])
+        }
+    }
+
     @Test func pastYearHasNoAsOf() async throws {
         try await withTestApp { app in
             let user = try await createUser(app, "pat")

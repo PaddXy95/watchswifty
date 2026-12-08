@@ -265,13 +265,8 @@ struct YearReviewService {
             .sorted { (firstDay[$0] ?? "", titleByID[$0]?.name ?? "") < (firstDay[$1] ?? "", titleByID[$1]?.name ?? "") }
         review.newSeries = Self.group(newIDs, titleByID: titleByID)
 
-        let refreshedAt = Dictionary(try await Title.query(on: db).filter(\.$id ~~ seriesIDs).all()
-            .compactMap { title in title.id.map { ($0, title.refreshedAt) } }, uniquingKeysWith: { a, _ in a })
-        let counted = try await Episode.query(on: db).filter(\.$title.$id ~~ seriesIDs).filter(\.$season >= 1).all()
-            .filter { episode in
-                (episode.airDate.map { $0 <= min(today, yearEnd) } ?? false) && episode.isCurrent(titleRefreshedAt: refreshedAt[episode.$title.id] ?? nil)
-            }
-        let countedBySeries = Dictionary(grouping: counted, by: { $0.$title.id })
+        let counted = try await countedEpisodes(of: seriesIDs, airedBy: min(today, yearEnd))
+        let countedBySeries = Dictionary(grouping: counted, by: \.titleID)
         // First watch per episode; "" for an undated one (earlier than any day).
         var firstWatch: [UUID: String] = [:]
         for watch in seriesWatches {
@@ -281,7 +276,7 @@ struct YearReviewService {
         }
         var completedOn: [UUID: String] = [:]
         for (id, episodes) in countedBySeries where !episodes.isEmpty {
-            let days = episodes.compactMap { $0.id.flatMap { firstWatch[$0] } }
+            let days = episodes.compactMap { firstWatch[$0.id] }
             if days.count == episodes.count, let day = days.max() { completedOn[id] = day }
         }
         let finishedIDs = completedOn.filter { $0.value >= yearStart && $0.value <= yearEnd && !catchUpDays.contains($0.value) }.keys
@@ -296,7 +291,7 @@ struct YearReviewService {
         for (seriesID, episodes) in countedBySeries {
             guard let title = titleByID[seriesID] else { continue }
             for (season, seasonEpisodes) in Dictionary(grouping: episodes, by: \.season) where seasonEpisodes.count >= Self.bingeMinEpisodes {
-                let days = seasonEpisodes.compactMap { $0.id.flatMap { earliestKept[$0] } }
+                let days = seasonEpisodes.compactMap { earliestKept[$0.id] }
                 guard days.count == seasonEpisodes.count, let from = days.min(), let to = days.max() else { continue }
                 let span = CalendarDay.daysBetween(from, to) + 1
                 guard span <= Self.bingeMaxDays else { continue }
@@ -306,6 +301,56 @@ struct YearReviewService {
         }
         review.binges = binges.sorted { ($0.days, $1.episodes, $0.title.name, $0.season) < ($1.days, $0.episodes, $1.title.name, $1.season) }
             .prefix(Self.bingeLimit).map { $0 }
+    }
+
+    /// An episode that counts for „komplett“ and „Binge“.
+    struct CountedEpisode: Sendable {
+        let id: UUID
+        let titleID: UUID
+        let season: Int
+    }
+
+    /// The regular episodes (season ≥ 1) of the series aired by `day` and still returned by the title's latest refresh
+    /// (`Episode.isCurrent`), as in `StatsService.completedSeries`; one SQL projection instead of Fluent models.
+    /// - Parameters:
+    ///   - seriesIDs: The series.
+    ///   - day: The last air day that counts (`YYYY-MM-DD`).
+    /// - Returns: The counted episodes, in no particular order.
+    /// - Throws: Database errors.
+    private func countedEpisodes(of seriesIDs: [UUID], airedBy day: String) async throws -> [CountedEpisode] {
+        guard !seriesIDs.isEmpty else { return [] }
+        guard let sql = db as? any SQLDatabase else {
+            let refreshedAt = Dictionary(try await Title.query(on: db).filter(\.$id ~~ seriesIDs).all()
+                .compactMap { title in title.id.map { ($0, title.refreshedAt) } }, uniquingKeysWith: { a, _ in a })
+            return try await Episode.query(on: db).filter(\.$title.$id ~~ seriesIDs).filter(\.$season >= 1).all()
+                .filter { ($0.airDate.map { $0 <= day } ?? false) && $0.isCurrent(titleRefreshedAt: refreshedAt[$0.$title.id] ?? nil) }
+                .compactMap { episode in episode.id.map { CountedEpisode(id: $0, titleID: episode.$title.id, season: episode.season) } }
+        }
+        /// The raw SQL row, with column names as stored.
+        struct Row: Decodable {
+            let id: UUID
+            let title_id: UUID
+            let season_number: Int
+        }
+        return try await sql.select()
+            .column(SQLColumn("id", table: "e"), as: "id")
+            .column(SQLColumn("title_id", table: "e"), as: "title_id")
+            .column(SQLColumn("season_number", table: "e"), as: "season_number")
+            .from(Episode.schema, as: "e")
+            .join(SQLAlias(SQLIdentifier(Title.schema), as: SQLIdentifier("t")), method: SQLJoinMethod.inner,
+                  on: SQLColumn("id", table: "t"), .equal, SQLColumn("title_id", table: "e"))
+            .where(SQLColumn("title_id", table: "e"), .in, SQLBind.group(seriesIDs))
+            .where(SQLColumn("season_number", table: "e"), .greaterThanOrEqual, SQLBind(1))
+            .where(SQLColumn("air_date", table: "e"), .isNot, SQLLiteral.null)
+            .where(SQLColumn("air_date", table: "e"), .lessThanOrEqual, SQLBind(day))
+            // Episode.isCurrent: still returned by the title's latest refresh.
+            .where(group: { $0
+                .where(SQLColumn("last_seen_at", table: "e"), .is, SQLLiteral.null)
+                .orWhere(SQLColumn("refreshed_at", table: "t"), .is, SQLLiteral.null)
+                .orWhere(SQLColumn("last_seen_at", table: "e"), .greaterThanOrEqual, SQLColumn("refreshed_at", table: "t"))
+            })
+            .all(decoding: Row.self)
+            .map { CountedEpisode(id: $0.id, titleID: $0.title_id, season: $0.season_number) }
     }
 
     /// A count of series with the first ``posterLimit`` of them.
