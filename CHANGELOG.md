@@ -2,6 +2,20 @@
 
 All notable changes to WatchSwifty. Versions follow [SemVer](https://semver.org).
 
+## [Unreleased]
+
+### Added
+- **Jahresrückblick** (year in review): a page per year that tells the year in full-screen cards you scroll through,
+  opened with „Jahresrückblick 2026 ansehen“ on **Statistik** (statistics) when a year is selected. It shows your
+  time, episodes, series and movies with the change against the year before, the series of the year, top series and
+  your best movies, time per month and per weekday, your record day, the most days in a row and the fastest season
+  („Binge des Jahres“), series started and finished, genres and services, your ratings, episodes watched on their air
+  day or the day after, the oldest title and a summary. Cards without data are left out.
+- **Catch-up filter** in the year in review: episodes or movies checked several times on the same day count once,
+  and a day with more than 16 hours is treated as entered afterwards and left out completely. A note on the first
+  card says how many viewings on how many days were left out. The statistics page keeps counting everything.
+- **App API:** `GET /v1/stats/review?year=2026` returns the same year in review (schema `YearReview`).
+
 ## [0.7.1] – 2026-11-27
 
 ### Added
