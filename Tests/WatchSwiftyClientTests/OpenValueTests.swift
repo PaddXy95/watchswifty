@@ -4,9 +4,9 @@ import WatchSwiftyClient
 
 @Suite struct OpenValueTests {
     @Test func unknownServiceDecodes() throws {
-        let json = #"{"id":"0F2B4D63-8E57-4E0A-9C5B-3B1E2D4F5A6B","kind":"tv","tmdbId":1,"title":"X","service":"crunchyroll","origin":"manual"}"#
+        let json = #"{"id":"0F2B4D63-8E57-4E0A-9C5B-3B1E2D4F5A6B","kind":"tv","tmdbId":1,"title":"X","service":"joyn","origin":"manual"}"#
         let item = try JSONDecoder().decode(Components.Schemas.HistoryItem.self, from: Data(json.utf8))
-        #expect(item.service?.rawValue == "crunchyroll")
+        #expect(item.service?.rawValue == "joyn")
         #expect(item.service?.isKnown == false)
     }
 
@@ -30,9 +30,9 @@ import WatchSwiftyClient
     }
 
     @Test func watchEditRoundTripsUnknownService() throws {
-        let edit = Components.Schemas.WatchEdit(day: "2026-11-07", service: ServiceValue(rawValue: "crunchyroll"))
+        let edit = Components.Schemas.WatchEdit(day: "2026-11-07", service: ServiceValue(rawValue: "joyn"))
         let json = String(decoding: try JSONEncoder().encode(edit), as: UTF8.self)
-        #expect(json.contains(#""service":"crunchyroll""#))
+        #expect(json.contains(#""service":"joyn""#))
     }
 
     /// A newer app talking to a 0.4.0 server: fields added later must not be required.
