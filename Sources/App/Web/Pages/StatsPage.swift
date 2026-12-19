@@ -54,6 +54,11 @@ struct StatsPage: HTML {
                             .attributes(.class("active"), .custom(name: "aria-current", value: "true"), when: stats.year == year)
                     }
                 }
+                if let year = stats.year {
+                    p(.class("review-link")) {
+                        a(.href("/stats/rueckblick?year=\(year)"), .class("button")) { "Jahresrückblick \(year) ansehen →" }
+                    }
+                }
                 if stats.period.isEmpty {
                     p(.class("muted")) { "In \(stats.year.map(String.init) ?? "diesem Zeitraum") nichts gesehen." }
                 } else {

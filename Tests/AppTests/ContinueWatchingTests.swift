@@ -114,6 +114,7 @@ struct ContinueWatchingTests {
         #expect(StreamingService.paramountPlus.watchLink(for: "Yellowstone")
                 == WatchLink(label: "Auf Paramount+ suchen", url: "https://www.paramountplus.com/de/search/?q=Yellowstone"))
         #expect(StreamingService.disneyPlus.watchLink(for: "Loki") == WatchLink(label: "Disney+ öffnen", url: "https://www.disneyplus.com/"))
+        #expect(StreamingService.crunchyroll.watchLink(for: "One Piece") == WatchLink(label: "Auf Crunchyroll suchen", url: "https://www.crunchyroll.com/de/search?q=One%20Piece"))
         #expect(StreamingService.hboMax.watchLink(for: "X") == WatchLink(label: "HBO Max öffnen", url: "https://play.hbomax.com/"))
         #expect(StreamingService.wow.watchLink(for: "X") == WatchLink(label: "WOW öffnen", url: "https://www.wowtv.de/"))
         #expect(StreamingService.cinema.watchLink(for: "X") == nil)

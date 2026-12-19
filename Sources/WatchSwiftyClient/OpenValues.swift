@@ -43,11 +43,12 @@ public struct ServiceValue: OpenStringValue {
     public static let hboMax = Self(rawValue: "hbo_max")
     public static let paramountPlus = Self(rawValue: "paramount_plus")
     public static let wow = Self(rawValue: "wow")
+    public static let crunchyroll = Self(rawValue: "crunchyroll")
     public static let cinema = Self(rawValue: "cinema")
     public static let purchased = Self(rawValue: "purchased")
     public static let other = Self(rawValue: "other")
     public static let known: [Self] = [.netflix, .primeVideo, .disneyPlus, .appleTV, .hboMax, .paramountPlus, .wow,
-                                       .cinema, .purchased, .other]
+                                       .crunchyroll, .cinema, .purchased, .other]
 }
 
 /// Schema `WatchOrigin`: whether a watch was entered by hand or imported.

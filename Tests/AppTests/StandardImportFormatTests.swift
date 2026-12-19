@@ -102,6 +102,8 @@ struct StandardImportFormatTests {
         #expect(StreamingService(importValue: "prime_video") == .primeVideo)
         #expect(StreamingService(importValue: "Netflix") == .netflix)
         #expect(StreamingService(importValue: "Amazon Prime") == .primeVideo)
+        #expect(StreamingService(importValue: "Crunchyroll") == .crunchyroll)
+        #expect(StreamingService(importValue: "crunchyroll") == .crunchyroll)
         #expect(StreamingService(importValue: "YouTube") == .other)
         #expect(StreamingService(importValue: "") == nil)
     }
