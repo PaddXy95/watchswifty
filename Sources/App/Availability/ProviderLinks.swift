@@ -11,6 +11,7 @@ extension StreamingService {
         case 350, 2: self = .appleTV                   // Apple TV+, Apple TV (store)
         case 30, 29: self = .wow                       // WOW, Sky Go
         case 531: self = .paramountPlus
+        case 283: self = .crunchyroll
         case 1899, 384: self = .hboMax                 // Max, HBO Max
         default: return nil
         }
