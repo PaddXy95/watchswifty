@@ -36,7 +36,7 @@ series,Severance,2022,,tt11280740,,,,,9,
 | `imdb_id` | no | IMDb id `tt…` of the movie or series; an episode's own IMDb id is resolved to its series |
 | `season`, `episode` | for `episode` | Season and episode number (season 0 = specials) |
 | `watched_on` | no | `YYYY-MM-DD` (a time after it is ignored), `DD.MM.YYYY`, `M/D/YY` |
-| `service` | no | `netflix`, `prime_video`, `disney_plus`, `apple_tv`, `hbo_max`, `paramount_plus`, `wow`, `cinema`, `purchased`, `other`; names like „Amazon Prime“ are recognised too, anything unknown becomes `other` |
+| `service` | no | `netflix`, `prime_video`, `disney_plus`, `apple_tv`, `hbo_max`, `paramount_plus`, `wow`, `crunchyroll`, `cinema`, `purchased`, `other`; names like „Amazon Prime“ are recognised too, anything unknown becomes `other` |
 | `rating` | no | 1–10; decimals are rounded |
 | `comment` | no | Free text |
 

@@ -131,6 +131,7 @@ struct AvailabilityServiceTests {
     @Test func providerLinkMapping() {
         #expect(StreamingService(tmdbProviderID: 8) == .netflix)
         #expect(StreamingService(tmdbProviderID: 337) == .disneyPlus)
+        #expect(StreamingService(tmdbProviderID: 283) == .crunchyroll)
         #expect(StreamingService(tmdbProviderID: 4242) == nil)
     }
 }

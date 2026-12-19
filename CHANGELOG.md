@@ -15,6 +15,10 @@ All notable changes to WatchSwifty. Versions follow [SemVer](https://semver.org)
   and a day with more than 16 hours is treated as entered afterwards and left out completely. A note on the first
   card says how many viewings on how many days were left out. The statistics page keeps counting everything.
 - **App API:** `GET /v1/stats/review?year=2026` returns the same year in review (schema `YearReview`).
+- **Crunchyroll** as a service for watches: choose it when checking off episodes and movies, in the history and in the
+  standard import (`crunchyroll`, or the name „Crunchyroll“). „Weiterschauen“ (continue watching) offers „Auf
+  Crunchyroll suchen“ (search on Crunchyroll), and the watch-later list counts Crunchyroll offers from TMDB as that
+  service. App API: new value `crunchyroll` in `Service`.
 
 ## [0.7.1] – 2026-11-27
 

@@ -3489,7 +3489,7 @@ components:
           type: string
     Service:
       type: string
-      enum: [netflix, prime_video, disney_plus, apple_tv, hbo_max, paramount_plus, wow, cinema, purchased, other]
+      enum: [netflix, prime_video, disney_plus, apple_tv, hbo_max, paramount_plus, wow, crunchyroll, cinema, purchased, other]
     WatchOrigin:
       type: string
       description: Origin of a watch.
@@ -3610,7 +3610,7 @@ components:
           description: Day `yyyy-MM-dd`; if missing, today applies. (Marking “up to here”, a season or a series is done without a date.)
         service:
           type: string
-          enum: [netflix, prime_video, disney_plus, apple_tv, hbo_max, paramount_plus, wow, cinema, purchased, other, unknown]
+          enum: [netflix, prime_video, disney_plus, apple_tv, hbo_max, paramount_plus, wow, crunchyroll, cinema, purchased, other, unknown]
           description: If missing, the most recently used service for this series applies; `unknown` = no service.
         rewatch:
           type: boolean

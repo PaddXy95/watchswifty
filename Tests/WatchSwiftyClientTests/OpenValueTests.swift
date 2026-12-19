@@ -55,7 +55,7 @@ import WatchSwiftyClient
 
     @Test func knownValuesMatchSpec() {
         #expect(ServiceValue.known.map(\.rawValue) == ["netflix", "prime_video", "disney_plus", "apple_tv", "hbo_max",
-                                                        "paramount_plus", "wow", "cinema", "purchased", "other"])
+                                                        "paramount_plus", "wow", "crunchyroll", "cinema", "purchased", "other"])
         #expect(WatchOriginValue.known.map(\.rawValue) == ["manual", "import"])
         #expect(MappingStatusValue.known.map(\.rawValue) == ["pending", "auto", "confirmed", "review", "ignored"])
         #expect(ImportStatusValue.known.map(\.rawValue) == ["pending", "imported", "review", "not_found", "skipped"])

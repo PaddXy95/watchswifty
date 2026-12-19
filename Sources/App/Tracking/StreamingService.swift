@@ -9,6 +9,7 @@ enum StreamingService: String, Codable, Sendable, CaseIterable {
     case hboMax = "hbo_max"
     case paramountPlus = "paramount_plus"
     case wow
+    case crunchyroll
     case cinema
     case purchased
     case other
@@ -23,6 +24,7 @@ enum StreamingService: String, Codable, Sendable, CaseIterable {
         case .hboMax: "HBO Max"
         case .paramountPlus: "Paramount+"
         case .wow: "WOW"
+        case .crunchyroll: "Crunchyroll"
         case .cinema: "Kino"
         case .purchased: "Gekauft"
         case .other: "Sonstiges"
@@ -46,7 +48,8 @@ struct WatchLink: Sendable, Equatable {
 
 extension StreamingService {
     /// Search on the service when its web search can be opened with the title (checked 2026-11: Netflix, Prime Video
-    /// on amazon.de, Apple TV+, Paramount+); otherwise the service's start page. Nil for Kino, Gekauft, Sonstiges.
+    /// on amazon.de, Apple TV+, Paramount+, Crunchyroll); otherwise the service's start page. Nil for Kino, Gekauft,
+    /// Sonstiges.
     /// - Parameter title: The title name to search for.
     /// - Returns: The button label and URL, or nil for services without a link.
     func watchLink(for title: String) -> WatchLink? {
@@ -58,6 +61,7 @@ extension StreamingService {
         case .primeVideo: return WatchLink(label: "Auf Prime Video suchen", url: "https://www.amazon.de/s?k=\(query)&i=instant-video")
         case .appleTV: return WatchLink(label: "Auf Apple TV+ suchen", url: "https://tv.apple.com/de/search?term=\(query)")
         case .paramountPlus: return WatchLink(label: "Auf Paramount+ suchen", url: "https://www.paramountplus.com/de/search/?q=\(query)")
+        case .crunchyroll: return WatchLink(label: "Auf Crunchyroll suchen", url: "https://www.crunchyroll.com/de/search?q=\(query)")
         // No public web search without login: open the service.
         case .disneyPlus: return WatchLink(label: "Disney+ öffnen", url: "https://www.disneyplus.com/")
         case .hboMax: return WatchLink(label: "HBO Max öffnen", url: "https://play.hbomax.com/")
@@ -76,7 +80,8 @@ extension StreamingService {
         let table: [(String, StreamingService)] = [
             ("netflix", .netflix), ("amazon", .primeVideo), ("prime", .primeVideo), ("disney", .disneyPlus),
             ("apple", .appleTV), ("hbo", .hboMax), ("max", .hboMax), ("paramount", .paramountPlus), ("wow", .wow),
-            ("sky", .wow), ("kino", .cinema), ("cinema", .cinema), ("gekauft", .purchased), ("kauf", .purchased),
+            ("sky", .wow), ("crunchyroll", .crunchyroll), ("kino", .cinema), ("cinema", .cinema), ("gekauft", .purchased),
+            ("kauf", .purchased),
         ]
         self = table.first { key.hasPrefix($0.0) }?.1 ?? .other
     }
