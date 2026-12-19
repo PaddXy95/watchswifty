@@ -4,6 +4,8 @@ All notable changes to WatchSwifty. Versions follow [SemVer](https://semver.org)
 
 ## [Unreleased]
 
+## [0.8.0] – 2026-12-19
+
 ### Added
 - **Jahresrückblick** (year in review): a page per year that tells the year in full-screen cards you scroll through,
   opened with „Jahresrückblick 2026 ansehen“ on **Statistik** (statistics) when a year is selected. It shows your
@@ -16,9 +18,9 @@ All notable changes to WatchSwifty. Versions follow [SemVer](https://semver.org)
   card says how many viewings on how many days were left out. The statistics page keeps counting everything.
 - **App API:** `GET /v1/stats/review?year=2026` returns the same year in review (schema `YearReview`).
 - **Crunchyroll** as a service for watches: choose it when checking off episodes and movies, in the history and in the
-  standard import (`crunchyroll`, or the name „Crunchyroll“). „Weiterschauen“ (continue watching) offers „Auf
-  Crunchyroll suchen“ (search on Crunchyroll), and the watch-later list counts Crunchyroll offers from TMDB as that
-  service. App API: new value `crunchyroll` in `Service`.
+  standard import (`crunchyroll`, or the name „Crunchyroll“). „Weiterschauen“ (continue watching) and a Crunchyroll
+  offer under where a title streams get the button „Auf Crunchyroll suchen“ (search on Crunchyroll). App API: new
+  value `crunchyroll` in `Service`.
 
 ## [0.7.1] – 2026-11-27
 
