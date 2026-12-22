@@ -218,4 +218,81 @@ struct ContinueWatchingTests {
             #expect(card.next.season == 2 && card.next.number == 1 && card.remaining == 2)
         }
     }
+
+    /// Season and number of the card's next episode and its remaining count.
+    func summary(_ card: ContinueCard) -> [Int] { [card.next.season, card.next.number, card.remaining] }
+
+    /// Moves the recording time of all watches so far to noon (UTC) of `day`; undated watches count from that day on.
+    func recordAll(_ app: Application, on day: String) async throws {
+        let noon = try #require(CalendarDay.date(day)).addingTimeInterval(12 * 3600)
+        for watch in try await Watch.query(on: app.db).all() {
+            watch.createdAt = noon
+            try await watch.save(on: app.db)
+        }
+    }
+
+    /// Starting an earlier season after a later one continues in the earlier season, also when nothing follows the later one.
+    @Test func earlierSeasonStartedAfterLaterOne() async throws {
+        try await withTestApp { app in
+            let user = try await createUser(app, "pat")
+            let userID = try user.requireID()
+            let show = try await seedSeries(app, tmdbID: 1, seasons: [9: 2, 10: 3, 11: 2])
+            _ = try await ws(app).markSeason(userID: userID, titleID: show.requireID(), season: 11, service: nil)
+            try await recordAll(app, on: "2026-11-01")
+            #expect(try await cards(app, user).isEmpty)
+
+            _ = try await ws(app).markEpisode(userID: userID, episodeID: episode(app, show, 10, 1).requireID(), day: nil, service: nil)
+            let card = try #require(try await cards(app, user).first)
+            #expect(summary(card) == [10, 2, 2])
+
+            // Season 10 complete: season 11 is watched already, so the series leaves the shelf.
+            for number in [2, 3] {
+                _ = try await ws(app).markEpisode(userID: userID, episodeID: episode(app, show, 10, number).requireID(), day: nil, service: nil)
+            }
+            #expect(try await cards(app, user).isEmpty)
+        }
+    }
+
+    /// Entering an older viewing afterwards does not move the card back.
+    @Test func backdatedWatchKeepsProgress() async throws {
+        try await withTestApp { app in
+            let user = try await createUser(app, "pat")
+            let userID = try user.requireID()
+            let show = try await seedSeries(app, tmdbID: 1, seasons: [1: 3, 2: 3])
+            _ = try await ws(app).markEpisode(userID: userID, episodeID: episode(app, show, 2, 1).requireID(), day: "2026-11-05", service: nil)
+            _ = try await ws(app).markEpisode(userID: userID, episodeID: episode(app, show, 1, 1).requireID(), day: "2026-10-01", service: nil)
+            let card = try #require(try await cards(app, user).first)
+            #expect(summary(card) == [2, 2, 2])
+        }
+    }
+
+    /// Imported watches of one day are recorded in file order, which says nothing: the highest episode of the day counts.
+    @Test func importedWatchesOfOneDayContinueAfterHighest() async throws {
+        try await withTestApp { app in
+            let user = try await createUser(app, "pat")
+            let userID = try user.requireID()
+            let show = try await seedSeries(app, tmdbID: 1, seasons: [1: 5])
+            for number in [4, 2, 1] {
+                _ = try await ws(app).recordImportedWatch(userID: userID, titleID: show.requireID(),
+                                                          episodeID: episode(app, show, 1, number).requireID(), day: "2026-11-05")
+            }
+            let card = try #require(try await cards(app, user).first)
+            #expect(summary(card) == [1, 5, 1])
+        }
+    }
+
+    /// Rewatching an episode during the first round does not bring back a skipped episode after it.
+    @Test func rewatchDuringFirstRoundIgnoresGaps() async throws {
+        try await withTestApp { app in
+            let user = try await createUser(app, "pat")
+            let userID = try user.requireID()
+            let show = try await seedSeries(app, tmdbID: 1, seasons: [1: 5])
+            for (number, day) in [(1, "2026-11-01"), (3, "2026-11-02")] {
+                _ = try await ws(app).markEpisode(userID: userID, episodeID: episode(app, show, 1, number).requireID(), day: day, service: nil)
+            }
+            _ = try await ws(app).markEpisode(userID: userID, episodeID: episode(app, show, 1, 1).requireID(), day: nil,
+                                              service: nil, rewatch: true)
+            #expect(try await cards(app, user).first?.next.number == 4)
+        }
+    }
 }
