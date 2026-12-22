@@ -6,6 +6,19 @@ import Testing
 struct NextEpisodeTests {
     static let today = "2026-11-07"
 
+    /// The next episode after the `watched` ones, all watched at the same time.
+    func nextEpisode(in eps: [EpisodeInfo], watched: Set<UUID>, today: String) -> EpisodeInfo? {
+        App.nextEpisode(in: eps, round: currentRound(in: eps, viewings: viewings(eps, watched), today: today), today: today)
+    }
+
+    /// `times` viewings on one day for every episode in `watched`.
+    func viewings(_ eps: [EpisodeInfo], _ watched: Set<UUID>, times: Int = 1) -> [UUID: [ViewingMoment]] {
+        Dictionary(uniqueKeysWithValues: watched.map { ($0, (0..<times).map { _ in moment("2026-01-01") }) })
+    }
+
+    /// A dated viewing entered by hand.
+    func moment(_ day: String) -> ViewingMoment { ViewingMoment(watchedOn: day, createdAt: .distantPast, origin: .manual) }
+
     /// Builds episodes for `seasons` (season → count), aired 2020-01-01 unless listed.
     func make(_ seasons: [Int: Int], unaired: Set<String> = [], noAirDate: Set<String> = []) -> [EpisodeInfo] {
         seasons.sorted { $0.key < $1.key }.flatMap { season, count in
@@ -62,24 +75,46 @@ struct NextEpisodeTests {
         #expect(next.name == "4x15")
         #expect(remainingAiredCount(in: eps, from: next, watched: watched, today: Self.today) == 9)
     }
+
     @Test func currentRoundIsEverythingWatchedInFirstRound() {
         let eps = make([1: 3])
-        let counts = Dictionary(uniqueKeysWithValues: ids(eps, ["1x1", "1x2"]).map { ($0, 1) })
-        #expect(currentRound(in: eps, watchCounts: counts, today: Self.today) == ids(eps, ["1x1", "1x2"]))
+        let watched = ids(eps, ["1x1", "1x2"])
+        #expect(currentRound(in: eps, viewings: viewings(eps, watched), today: Self.today).watched == watched)
     }
 
     @Test func currentRoundAfterRestart() {
         let eps = make([0: 1, 1: 3], unaired: ["1x3"])
-        var counts = Dictionary(uniqueKeysWithValues: eps.map { ($0.id, 1) })
-        counts[ids(eps, ["1x1"]).first!] = 2
-        #expect(currentRound(in: eps, watchCounts: counts, today: Self.today) == ids(eps, ["1x1"]))
-        #expect(nextEpisode(in: eps, watched: currentRound(in: eps, watchCounts: counts, today: Self.today),
-                            today: Self.today)?.name == "1x2")
+        var all = viewings(eps, Set(eps.map(\.id)))
+        all[ids(eps, ["1x1"]).first!]!.append(moment("2026-02-01"))
+        let round = currentRound(in: eps, viewings: all, today: Self.today)
+        #expect(round == WatchRound(watched: ids(eps, ["1x1"]), last: ids(eps, ["1x1"]).first))
+        #expect(App.nextEpisode(in: eps, round: round, today: Self.today)?.name == "1x2")
     }
 
     @Test func currentRoundEmptyWhenRoundsComplete() {
         let eps = make([1: 2])
-        let counts = Dictionary(uniqueKeysWithValues: eps.map { ($0.id, 2) })
-        #expect(currentRound(in: eps, watchCounts: counts, today: Self.today).isEmpty)
+        let all = viewings(eps, Set(eps.map(\.id)), times: 2)
+        #expect(currentRound(in: eps, viewings: all, today: Self.today) == WatchRound(watched: [], last: nil))
+    }
+
+    @Test func continuesAfterLastWatchedNotHighest() {
+        let eps = make([10: 2, 11: 2, 12: 1])
+        var all = viewings(eps, ids(eps, ["11x1", "11x2"]))
+        all[ids(eps, ["10x1"]).first!] = [moment("2026-02-01")]
+        #expect(App.nextEpisode(in: eps, round: currentRound(in: eps, viewings: all, today: Self.today), today: Self.today)?.name == "10x2")
+        all[ids(eps, ["10x2"]).first!] = [moment("2026-02-02")]
+        #expect(App.nextEpisode(in: eps, round: currentRound(in: eps, viewings: all, today: Self.today), today: Self.today)?.name == "12x1")
+    }
+
+    @Test func viewingMomentOrder() {
+        let early = Date(timeIntervalSince1970: 1_780_000_000), late = early.addingTimeInterval(60)
+        let day = CalendarDay.today(now: early)
+        func at(_ watchedOn: String?, _ createdAt: Date, _ origin: WatchOrigin) -> ViewingMoment {
+            ViewingMoment(watchedOn: watchedOn, createdAt: createdAt, origin: origin)
+        }
+        #expect(at(nil, early, .manual).day == day)                                    // undated counts when entered
+        #expect(at(day, early, .manual) < at(day, late, .manual))                      // same day: entered later
+        #expect(at(day, early, .import) == at(day, late, .import))                     // imports have no order
+        #expect(at(nil, late, .import) < at("2000-01-01", early, .manual))             // undated import: before all
     }
 }

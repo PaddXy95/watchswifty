@@ -134,6 +134,10 @@ gemeinsam.
   Folge; Staffel 0/Specials ignoriert) mindestens eine bereits ausgestrahlte, ungesehene Folge
   gibt. Diese erste Folge ist die „nächste Folge“. Lücken *vor* der höchsten gesehenen Folge
   zählen nicht – sie sind nur auf der Detailseite sichtbar.
+  *Änderung 2026-12-22:* Es zählt die **zuletzt** gesehene Folge, nicht die höchste: Wer nach Staffel 11 mit Staffel 10
+  beginnt, bekommt S10E02. „Zuletzt“ = spätester Tag; ohne Datum gilt der Tag des Eintragens, am selben Tag die
+  Reihenfolge des Eintragens. Importierte Zeilen haben untereinander keine Reihenfolge, dort gilt die höchste Folge des
+  Tages. Eine erneut gesehene Folge verschiebt die Karte innerhalb einer Runde nicht.
 - Serien ohne nächste Folge („aufgeholt“) erscheinen nicht; sobald TMDB eine neue Folge
   meldet, tauchen sie wieder auf.
 - Filme erscheinen hier nicht (kein Fortschritt bekannt). Ausblenden gibt es deshalb nur für

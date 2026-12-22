@@ -49,38 +49,83 @@ struct EpisodeInfo: Sendable, Equatable {
     }
 }
 
+/// When an episode was watched, as far as known; later viewings compare greater.
+struct ViewingMoment: Sendable, Comparable {
+    /// The day watched. An undated watch entered by hand counts on the day it was entered, an undated import before all.
+    let day: String
+    /// The order within a day: when a watch was entered by hand. Imports follow the file order, which says nothing.
+    let recordedAt: Date
+
+    /// Creates the moment of a watch.
+    /// - Parameters:
+    ///   - watchedOn: The day watched (`YYYY-MM-DD`), or nil for an undated watch.
+    ///   - createdAt: When the watch was recorded.
+    ///   - origin: Whether the watch was entered by hand or imported.
+    init(watchedOn: String?, createdAt: Date?, origin: WatchOrigin) {
+        let entered = origin == .import ? nil : createdAt
+        day = watchedOn ?? entered.map { CalendarDay.today(now: $0) } ?? ""
+        recordedAt = entered ?? .distantPast
+    }
+
+    /// Creates the moment of a stored watch.
+    /// - Parameter watch: The watch.
+    init(_ watch: Watch) {
+        self.init(watchedOn: watch.watchedOn, createdAt: watch.createdAt, origin: watch.watchOrigin)
+    }
+
+    static func < (a: ViewingMoment, b: ViewingMoment) -> Bool { (a.day, a.recordedAt) < (b.day, b.recordedAt) }
+}
+
+/// The current round of a series, see ``currentRound(in:viewings:today:)``.
+struct WatchRound: Sendable, Equatable {
+    /// IDs of the episodes watched in this round.
+    let watched: Set<UUID>
+    /// The regular episode watched last in this round; nil when there is none.
+    let last: UUID?
+}
+
 /// The episodes watched in the current round: those watched more often than the aired regular episode watched least.
 ///
 /// While an aired regular episode is still unwatched that is every watched episode (the first round). Once all of them
 /// are watched, watching some again („Erneut gesehen“) starts a new round, and only those count, so the series is
 /// continued like one watched for the first time. Empty when every round is complete.
+///
+/// `last` goes by the viewing that brought an episode into the round, so watching one of them again does not change it.
 /// - Parameters:
 ///   - episodes: All episodes of the series, in any order.
-///   - watchCounts: The number of the user's watches per episode ID; missing = unwatched.
+///   - viewings: The user's viewings per episode ID, in any order; missing = unwatched.
 ///   - today: The current day (`YYYY-MM-DD`).
-/// - Returns: IDs of the episodes watched in the current round, to pass as `watched` to ``nextEpisode(in:watched:today:)``.
-func currentRound(in episodes: [EpisodeInfo], watchCounts: [UUID: Int], today: String) -> Set<UUID> {
-    let completed = episodes.filter { $0.season >= 1 && $0.isAired(today: today) }.map { watchCounts[$0.id] ?? 0 }.min() ?? 0
-    return Set(watchCounts.filter { $0.value > completed }.keys)
+/// - Returns: The round, to pass to ``nextEpisode(in:round:today:)``.
+func currentRound(in episodes: [EpisodeInfo], viewings: [UUID: [ViewingMoment]], today: String) -> WatchRound {
+    let regular = episodes.filter { $0.season >= 1 }
+    let completed = regular.filter { $0.isAired(today: today) }.map { viewings[$0.id]?.count ?? 0 }.min() ?? 0
+    let entered = viewings.filter { $0.value.count > completed }.mapValues { $0.sorted()[completed] }
+    let last = regular.filter { entered[$0.id] != nil }.max { a, b in
+        let (x, y) = (entered[a.id]!, entered[b.id]!)
+        return x == y ? (a.season, a.number) < (b.season, b.number) : x < y
+    }
+    return WatchRound(watched: Set(entered.keys), last: last?.id)
 }
 
-/// The first aired, unwatched regular episode after the highest watched regular episode
-/// (specials and gaps before the highest watched episode are ignored). Nil = nothing watched or caught up.
+/// The first aired, unwatched regular episode after the regular episode watched last
+/// (specials and gaps before that episode are ignored). Nil = nothing watched or caught up.
+///
+/// The last one, not the highest one: who starts season 10 after season 11 continues in season 10.
 /// - Parameters:
 ///   - episodes: All episodes of the series, in any order.
-///   - watched: IDs of the episodes the user has watched.
+///   - round: The episodes watched in the current round.
 ///   - today: The current day (`YYYY-MM-DD`).
 /// - Returns: The next episode to watch, or nil.
-func nextEpisode(in episodes: [EpisodeInfo], watched: Set<UUID>, today: String) -> EpisodeInfo? {
+func nextEpisode(in episodes: [EpisodeInfo], round: WatchRound, today: String) -> EpisodeInfo? {
     let regular = episodes.filter { $0.season >= 1 }.sorted { ($0.season, $0.number) < ($1.season, $1.number) }
-    guard let highest = regular.lastIndex(where: { watched.contains($0.id) }) else { return nil }
-    return regular[(highest + 1)...].first { !watched.contains($0.id) && $0.isAired(today: today) }
+    guard let last = regular.firstIndex(where: { $0.id == round.last }) else { return nil }
+    return regular[(last + 1)...].first { !round.watched.contains($0.id) && $0.isAired(today: today) }
 }
 
 /// Aired, unwatched regular episodes from `next` onwards (including `next`).
 /// - Parameters:
 ///   - episodes: All episodes of the series, in any order.
-///   - next: The first episode to count, usually the result of ``nextEpisode(in:watched:today:)``.
+///   - next: The first episode to count, usually the result of ``nextEpisode(in:round:today:)``.
 ///   - watched: IDs of the episodes the user has watched.
 ///   - today: The current day (`YYYY-MM-DD`).
 /// - Returns: The number of episodes still to watch.
