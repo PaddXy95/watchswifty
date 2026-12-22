@@ -38,8 +38,8 @@ struct ContinueWatchingService {
         return [dated, undatedDay].compactMap { $0 }.max()
     }
 
-    /// All cards: series that are not hidden and have an aired, unwatched regular episode after the highest watched one.
-    /// A finished series watched again from the start counts like a new one (see `currentRound(in:watchCounts:today:)`).
+    /// All cards: series that are not hidden and have an aired, unwatched regular episode after the one watched last.
+    /// A finished series watched again from the start counts like a new one (see `currentRound(in:viewings:today:)`).
     ///
     /// Series with dated watches come first (newest day first), then series with only undated watches (newest recorded
     /// first).
@@ -71,7 +71,7 @@ struct ContinueWatchingService {
     /// - Returns: The cards in shelf order.
     /// - Throws: Database errors.
     private func build(userID: UUID, onlyTitle: UUID?, today: String) async throws -> [ContinueCard] {
-        // Only series with an aired episode after the highest watched one get a card; their watches are all that is
+        // Only series with an aired episode after the one watched last get a card; their watches are all that is
         // read (caught-up series often hold most of a user's watches).
         let pendingByTitle = try await pendingEpisodes(userID: userID, onlyTitle: onlyTitle, today: today)
         guard !pendingByTitle.isEmpty else { return [] }
@@ -117,11 +117,10 @@ struct ContinueWatchingService {
         }.map(\.card)
     }
 
-    /// Per series with something left to watch: the first aired regular episode after the highest regular episode watched
-    /// in the current round (`currentRound(in:watchCounts:today:)`, `nextEpisode(in:watched:today:)`) and how many aired
-    /// ones there are from there on (`remainingAiredCount(in:from:watched:today:)`). Everything after that episode is
-    /// unwatched in this round, so SQL counts them and returns one row per series instead of every episode of every
-    /// watched series.
+    /// Per series with something left to watch: the first aired regular episode after the one watched last in the current
+    /// round that is unwatched in this round (`currentRound(in:viewings:today:)`, `nextEpisode(in:round:today:)`), and
+    /// how many of them there are from there on (`remainingAiredCount(in:from:watched:today:)`). SQL does the same and
+    /// returns one row per series instead of every episode of every watched series.
     /// - Parameters:
     ///   - userID: The user.
     ///   - onlyTitle: Limits the result to this series, or nil for all.
@@ -132,11 +131,13 @@ struct ContinueWatchingService {
                                  today: String) async throws -> [UUID: (next: EpisodeInfo, remaining: Int)] {
         guard let sql = db as? any SQLDatabase else {
             let watches = try await WatchRow.all(userID: userID, episodesOnly: true, titleIDs: onlyTitle.map { [$0] }, on: db)
-            let counts = Dictionary(watches.compactMap(\.episodeID).map { ($0, 1) }, uniquingKeysWith: +)
+            let viewings = Dictionary(grouping: watches.filter { $0.episodeID != nil }, by: { $0.episodeID! }).mapValues { rows in
+                rows.map { ViewingMoment(watchedOn: $0.watchedOn, createdAt: $0.createdAt, origin: $0.origin) }
+            }
             return try await Episode.infos(ofTitles: Array(Set(watches.map(\.titleID))), on: db).compactMapValues { episodes in
-                let watched = currentRound(in: episodes, watchCounts: counts, today: today)
-                guard let next = nextEpisode(in: episodes, watched: watched, today: today) else { return nil }
-                return (next, remainingAiredCount(in: episodes, from: next, watched: watched, today: today))
+                let round = currentRound(in: episodes, viewings: viewings, today: today)
+                guard let next = nextEpisode(in: episodes, round: round, today: today) else { return nil }
+                return (next, remainingAiredCount(in: episodes, from: next, watched: round.watched, today: today))
             }
         }
         /// One result row: the next episode of a series plus the remaining count.
@@ -150,90 +151,48 @@ struct ContinueWatchingService {
             let runtime: Int?
             let remaining: Int
         }
-        /// Season and episode as one sortable number.
-        /// - Parameter table: The alias of the episodes table.
-        /// - Returns: `season_number * 1000000 + episode_number`.
-        func position(_ table: String) -> any SQLExpression {
-            SQLGroupExpression(SQLBinaryExpression(
-                SQLBinaryExpression(SQLColumn("season_number", table: table), .multiply, SQLLiteral.numeric("1000000")),
-                .add, SQLColumn("episode_number", table: table)))
-        }
-        // Per episode the user watched: how often.
-        let counts = SQLSubquery.select { query in
-            query
-                .column(SQLColumn("episode_id", table: "w"), as: "episode_id")
-                .column(SQLFunction("COUNT", args: SQLLiteral.all), as: "cnt")
-                .from(SQLAlias(SQLIdentifier(Watch.schema), as: SQLIdentifier("w")))
-                .where(SQLColumn("user_id", table: "w"), .equal, SQLBind(userID))
-                .where(SQLColumn("episode_id", table: "w"), .isNot, SQLLiteral.null)
-            if let onlyTitle { query.where(SQLColumn("title_id", table: "w"), .equal, SQLBind(onlyTitle)) }
-            return query.groupBy(SQLColumn("episode_id", table: "w"))
-        }
-        // Per watched series: the completed rounds, i.e. the watch count of the aired regular episode watched least
-        // (`currentRound(in:watchCounts:today:)`); 0 while one is unwatched.
-        let completed = SQLSubquery.select { query in
-            let watchedTitles = SQLSubquery.select { sub in
-                sub.column(SQLColumn("title_id")).from(Watch.schema)
-                    .where(SQLColumn("user_id"), .equal, SQLBind(userID))
-                    .where(SQLColumn("episode_id"), .isNot, SQLLiteral.null)
-                if let onlyTitle { sub.where(SQLColumn("title_id"), .equal, SQLBind(onlyTitle)) }
-                return sub
-            }
-            return query
-                .column(SQLColumn("title_id", table: "ce"), as: "title_id")
-                .column(SQLFunction("MIN", args: SQLFunction.coalesce(SQLColumn("cnt", table: "cc"), SQLLiteral.numeric("0"))),
-                        as: "done")
-                .from(SQLAlias(SQLIdentifier(Episode.schema), as: SQLIdentifier("ce")))
-                .join(SQLAlias(counts, as: "cc"), method: SQLJoinMethod.left,
-                      on: SQLColumn("episode_id", table: "cc"), .equal, SQLColumn("id", table: "ce"))
-                .where(SQLColumn("title_id", table: "ce"), .in, watchedTitles)
-                .where(SQLColumn("season_number", table: "ce"), .greaterThanOrEqual, SQLBind(1))
-                .where(SQLColumn("air_date", table: "ce"), .isNot, SQLLiteral.null)
-                .where(SQLColumn("air_date", table: "ce"), .lessThanOrEqual, SQLBind(today))
-                .groupBy(SQLColumn("title_id", table: "ce"))
-        }
-        // Per series: the position of the highest regular episode watched in the current round.
-        let highest = SQLSubquery.select { $0
-            .column(SQLColumn("title_id", table: "we"), as: "title_id")
-            .column(SQLFunction("MAX", args: position("we")), as: "pos")
-            .from(SQLAlias(counts, as: "c"))
-            .join(SQLAlias(SQLIdentifier(Episode.schema), as: SQLIdentifier("we")), method: SQLJoinMethod.inner,
-                  on: SQLColumn("id", table: "we"), .equal, SQLColumn("episode_id", table: "c"))
-            .join(SQLAlias(completed, as: "r"), method: SQLJoinMethod.left,
-                  on: SQLColumn("title_id", table: "r"), .equal, SQLColumn("title_id", table: "we"))
-            .where(SQLColumn("season_number", table: "we"), .greaterThanOrEqual, SQLBind(1))
-            .where(SQLColumn("cnt", table: "c"), .greaterThan,
-                   SQLFunction.coalesce(SQLColumn("done", table: "r"), SQLLiteral.numeric("0")))
-            .groupBy(SQLColumn("title_id", table: "we"))
-        }
-        // Per series: how many aired episodes come after it, and the position of the first.
-        let pending = SQLSubquery.select { $0
-            .column(SQLColumn("title_id", table: "e"), as: "title_id")
-            .column(SQLFunction("COUNT", args: SQLLiteral.all), as: "remaining")
-            .column(SQLFunction("MIN", args: position("e")), as: "next_pos")
-            .from(SQLAlias(SQLIdentifier(Episode.schema), as: SQLIdentifier("e")))
-            .join(SQLAlias(highest, as: "h"), method: SQLJoinMethod.inner,
-                  on: SQLColumn("title_id", table: "h"), .equal, SQLColumn("title_id", table: "e"))
-            .where(position("e"), .greaterThan, SQLColumn("pos", table: "h"))
-            .where(SQLColumn("air_date", table: "e"), .isNot, SQLLiteral.null)
-            .where(SQLColumn("air_date", table: "e"), .lessThanOrEqual, SQLBind(today))
-            .groupBy(SQLColumn("title_id", table: "e"))
-        }
-        let rows = try await sql.select()
-            .column(SQLColumn("id", table: "n"), as: "id")
-            .column(SQLColumn("title_id", table: "n"), as: "title_id")
-            .column(SQLColumn("season_number", table: "n"), as: "season_number")
-            .column(SQLColumn("episode_number", table: "n"), as: "episode_number")
-            .column(SQLColumn("name", table: "n"), as: "name")
-            .column(SQLColumn("air_date", table: "n"), as: "air_date")
-            .column(SQLColumn("runtime", table: "n"), as: "runtime")
-            .column(SQLColumn("remaining", table: "p"), as: "remaining")
-            .from(SQLAlias(pending, as: "p"))
-            .join(SQLAlias(SQLIdentifier(Episode.schema), as: SQLIdentifier("n")), method: SQLJoinMethod.inner,
-                  on: SQLBinaryExpression(
-                    SQLBinaryExpression(SQLColumn("title_id", table: "n"), .equal, SQLColumn("title_id", table: "p")),
-                    .and, SQLBinaryExpression(position("n"), .equal, SQLColumn("next_pos", table: "p"))))
-            .all(decoding: Row.self)
+        let onlyThis: SQLQueryString = onlyTitle.map { "AND title_id = \(bind: $0)" } ?? ""
+        // viewings: the user's viewings with their `ViewingMoment`, numbered per episode from the first on.
+        // completed: the finished rounds per series, i.e. the watch count of the aired regular episode watched least.
+        // round: the regular episodes of the current round, the one watched last first (`latest` = 1).
+        // pending: per series the aired episodes after that one which are not in the round; `n` = 1 is the next.
+        let rows = try await sql.raw("""
+            WITH viewings AS (
+                SELECT title_id, episode_id, day, recorded_at,
+                       ROW_NUMBER() OVER (PARTITION BY episode_id ORDER BY day, recorded_at) AS nr
+                FROM (SELECT title_id, episode_id,
+                             COALESCE(watched_on, CASE WHEN origin = 'import' THEN NULL
+                                                       ELSE date(created_at, 'unixepoch', 'localtime') END, '') AS day,
+                             CASE WHEN origin = 'import' THEN 0 ELSE COALESCE(created_at, 0) END AS recorded_at
+                      FROM watches WHERE user_id = \(bind: userID) AND episode_id IS NOT NULL \(onlyThis))
+            ),
+            completed AS (
+                SELECT e.title_id, MIN(COALESCE(c.cnt, 0)) AS rounds
+                FROM episodes e
+                LEFT JOIN (SELECT episode_id, COUNT(*) AS cnt FROM viewings GROUP BY episode_id) c ON c.episode_id = e.id
+                WHERE e.title_id IN (SELECT title_id FROM viewings) AND e.season_number >= 1 AND e.air_date <= \(bind: today)
+                GROUP BY e.title_id
+            ),
+            round AS (
+                SELECT e.id, e.title_id, e.season_number, e.episode_number,
+                       ROW_NUMBER() OVER (PARTITION BY e.title_id ORDER BY v.day DESC, v.recorded_at DESC,
+                                          e.season_number DESC, e.episode_number DESC) AS latest
+                FROM viewings v
+                JOIN episodes e ON e.id = v.episode_id
+                LEFT JOIN completed c ON c.title_id = e.title_id
+                WHERE e.season_number >= 1 AND v.nr = COALESCE(c.rounds, 0) + 1
+            ),
+            pending AS (
+                SELECT e.id, e.title_id, e.season_number, e.episode_number, e.name, e.air_date, e.runtime,
+                       COUNT(*) OVER (PARTITION BY e.title_id) AS remaining,
+                       ROW_NUMBER() OVER (PARTITION BY e.title_id ORDER BY e.season_number, e.episode_number) AS n
+                FROM round l
+                JOIN episodes e ON e.title_id = l.title_id
+                     AND (e.season_number, e.episode_number) > (l.season_number, l.episode_number)
+                WHERE l.latest = 1 AND e.air_date <= \(bind: today) AND e.id NOT IN (SELECT id FROM round)
+            )
+            SELECT id, title_id, season_number, episode_number, name, air_date, runtime, remaining FROM pending WHERE n = 1
+            """).all(decoding: Row.self)
         return Dictionary(rows.map { row in
             (row.title_id, (EpisodeInfo(id: row.id, season: row.season_number, number: row.episode_number, name: row.name,
                                         airDate: row.air_date, runtime: row.runtime), row.remaining))

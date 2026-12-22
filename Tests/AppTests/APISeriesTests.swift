@@ -87,6 +87,22 @@ struct APISeriesTests {
         }
     }
 
+    /// Same rule as „Weiterschauen“: an earlier season started after a later one is continued.
+    @Test func seriesDetailContinuesInLastWatchedSeason() async throws {
+        try await withTestApp { app in
+            let (user, token) = try await setup(app)
+            let show = try await seedSeries(app, tmdbID: 1, seasons: [10: 3, 11: 1])
+            for (season, day) in [(11, "2026-11-01"), (10, "2026-11-02")] {
+                _ = try await WatchService(db: app.db).markEpisode(userID: user.requireID(), episodeID: episode(app, show, season, 1).requireID(),
+                                                                   day: day, service: nil)
+            }
+            let (_, series, _) = try await get(app, token, "/api/v1/tv/1")
+            #expect(series?.next?.season == 10)
+            #expect(series?.next?.number == 2)
+            #expect(series?.seasons.map(\.isOpen) == [true, false])
+        }
+    }
+
     @Test func markEpisodeWithDateAndService() async throws {
         try await withTestApp { app in
             let (_, token) = try await setup(app)
