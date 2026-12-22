@@ -4,6 +4,8 @@ All notable changes to WatchSwifty. Versions follow [SemVer](https://semver.org)
 
 ## [Unreleased]
 
+## [0.8.1] – 2026-12-22
+
 ### Fixed
 - **Weiterschauen** (continue watching) **when you watch seasons out of order:** the card now continues after the
   episode you watched last instead of the highest one. If you have watched season 11 and then start season 10, it shows
