@@ -1536,11 +1536,12 @@ paths:
     post:
       operationId: uploadStandardImport
       tags: [Standard import]
-      summary: Upload a CSV in the WatchSwifty standard format (columns `type` and `title` required, at most 5 MB); replaces the previous list
+      summary: Upload a CSV in the WatchSwifty standard format or a WatchSwifty export; replaces the previous list
       description: >-
-        One row per viewing (`movie`, `episode`) or per series (`series`, rating/comment only). Optional columns:
+        CSV (columns `type` and `title` required, at most 5 MB): one row per viewing (`movie`, `episode`) or per series (`series`, rating/comment only). Optional columns:
         `year`, `tmdb_id`, `imdb_id`, `season`, `episode`, `watched_on`, `service`, `rating` (1–10), `comment`.
-        See docs/import.md.
+        JSON: a file from `GET /v1/export`, at most 20 MB; `skippedRows` then counts skipped entries. The server tells
+        the two apart by their content. See docs/import.md.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true

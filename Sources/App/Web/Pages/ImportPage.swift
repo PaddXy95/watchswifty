@@ -48,7 +48,7 @@ struct ImportPage: HTML {
                 state.progress
                 p(.class("muted")) {
                     "Verlauf aus einem anderen Tracker? "
-                    a(.href("/import/standard")) { "Aus anderen Trackern importieren" }
+                    a(.href("/import/standard")) { "Aus Datei importieren" }
                 }
             }
             section {

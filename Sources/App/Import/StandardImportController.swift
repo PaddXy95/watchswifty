@@ -3,21 +3,19 @@ import Vapor
 
 /// Web front door of the standard import (`/import/standard`, spec `2026-11-19-standard-import-design.md` §6).
 struct StandardImportController {
-    /// Multipart form with the uploaded CSV file.
+    /// Multipart form with the uploaded file.
     struct UploadInput: Content { var file: File }
     /// Form with the TMDB ID chosen for an entry.
     struct AcceptInput: Content { var tmdbID: Int }
     /// Form with the user's own search words for an entry.
     struct SearchInput: Content { var q: String }
 
-    /// Largest accepted file (5 MB); the upload route collects request bodies up to 6 MB.
-    static let maxUploadBytes = 5 * 1024 * 1024
-
-    /// Registers the standard import routes on the authenticated route group.
+    /// Registers the standard import routes on the authenticated route group. The upload route collects bodies a little
+    /// larger than the biggest accepted file (`ImportEntryService.maxExportBytes`).
     /// - Parameter protected: The route group requiring a logged-in user.
     func register(on protected: any RoutesBuilder) {
         protected.get("import", "standard", use: page)
-        protected.on(.POST, "import", "standard", body: .collect(maxSize: "6mb"), use: upload)
+        protected.on(.POST, "import", "standard", body: .collect(maxSize: "21mb"), use: upload)
         protected.get("import", "standard", "status", use: status)
         protected.post("import", "standard", "retry", use: retry)
         protected.post("import", "standard", ":entryID", "accept", use: accept)
@@ -33,21 +31,19 @@ struct StandardImportController {
         try await render(req)
     }
 
-    /// `POST /import/standard`: parses an upload (UTF-8, else Windows-1252), replaces the user's entries, kicks the
-    /// import worker and renders the page with a notice; an unreadable or invalid file renders an error with status 422.
+    /// `POST /import/standard`: takes over a CSV or a WatchSwifty export (`ImportEntryService.upload`), kicks the import
+    /// worker and renders the page with a notice; an unreadable or invalid file renders an error with status 422.
     /// - Parameter req: The request with the multipart `file`.
     /// - Returns: The standard import page.
-    /// - Throws: `Abort(.payloadTooLarge)` above `maxUploadBytes`, a decoding or database error.
+    /// - Throws: `Abort(.payloadTooLarge)` above the limit of the format, a decoding or database error.
     func upload(req: Request) async throws -> HTMLResponse {
         let input = try req.content.decode(UploadInput.self)
-        guard input.file.data.readableBytes <= Self.maxUploadBytes else { throw Abort(.payloadTooLarge) }
-        let data = Data(input.file.data.readableBytesView)
-        guard let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .windowsCP1252) else {
-            return try await render(req, status: .unprocessableEntity, error: "Die Datei ließ sich nicht lesen.")
-        }
         let summary: ImportUploadSummary
         do {
-            summary = try await ImportEntryService(db: req.db).upload(userID: try req.userID, text: text)
+            summary = try await ImportEntryService(db: req.db)
+                .upload(userID: try req.userID, data: Data(input.file.data.readableBytesView))
+        } catch let error as APIError where error == .payloadTooLarge {
+            throw Abort(.payloadTooLarge)
         } catch let error as APIError {
             return try await render(req, status: .unprocessableEntity, error: error.message)
         }
@@ -55,12 +51,14 @@ struct StandardImportController {
         return try await render(req, notice: Self.uploadNotice(summary))
     }
 
-    /// The German notice after an upload: titles taken over and, if any, skipped lines.
+    /// The German notice after an upload: titles taken over and, if any, skipped lines or entries.
     /// - Parameter summary: The upload summary.
     /// - Returns: The notice text.
     static func uploadNotice(_ summary: ImportUploadSummary) -> String {
         var text = "\(summary.titles) Titel übernommen – die Zuordnung zu TMDB läuft im Hintergrund."
-        if summary.skippedRows > 0 {
+        if summary.isExport, summary.skippedRows > 0 {
+            text += " \(countLabel(summary.skippedRows, "Eintrag", "Einträge")) übersprungen (unvollständig oder unbekannt)."
+        } else if summary.skippedRows > 0 {
             text += " \(summary.skippedRows == 1 ? "1 Zeile" : "\(summary.skippedRows) Zeilen") übersprungen "
                 + "(unbekannter Typ, fehlender Titel oder fehlende Staffel/Episode)."
         }
