@@ -262,7 +262,9 @@ actor ImportWorker {
     /// Starts a pass in the background (no-op when disabled).
     func kick() {
         guard enabled else { return }
-        Task { _ = try? await self.processAll() }
+        Task {
+            do { _ = try await self.processAll() } catch { logger.error("Standard-Import fehlgeschlagen: \(error)") }
+        }
     }
 
     /// One pass over all pending entries; returns how many were resolved. A call during a pass schedules another pass.
@@ -311,7 +313,7 @@ actor ImportWorker {
                 }
             }
         } while rerun
-        if resolved > 0 { logger.info("Standard-Import: \(resolved) Titel zugeordnet") }
+        if resolved > 0 { logger.info("Standard-Import: \(resolved) Titel verarbeitet") }
         return resolved
     }
 }

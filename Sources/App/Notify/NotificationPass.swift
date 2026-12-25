@@ -22,7 +22,7 @@ struct NotificationPassResult: Equatable, Sendable {
 ///   - notifications: Sends the digests.
 ///   - today: Today as `YYYY-MM-DD`.
 ///   - now: The sending time recorded on the notices.
-///   - logger: Receives warnings and errors.
+///   - logger: Receives sent digests, warnings and errors.
 /// - Returns: How many digests were sent and failed, and how many old records were cleaned up.
 func runNotifications(db: any Database, notifications: NotificationService, today: String, now: Date = .now,
                       logger: Logger) async -> NotificationPassResult {
@@ -55,6 +55,7 @@ func runNotifications(db: any Database, notifications: NotificationService, toda
                 result.failed += 1
                 continue
             }
+            logger.info("Benachrichtigung an \(user.username) verschickt")
             try await notices.record(due, userID: user.requireID(), now: now)
             try await availability.markSent(available)
             result.sent += 1

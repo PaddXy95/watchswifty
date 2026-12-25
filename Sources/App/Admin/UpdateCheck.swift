@@ -303,7 +303,7 @@ struct UpdateCheckLifecycle: LifecycleHandler {
     /// Storage key for the background check task, so shutdown can cancel it.
     private struct TaskKey: StorageKey { typealias Value = Task<Void, Never> }
 
-    /// Starts the background task that calls `UpdateService.checkIfDue` every hour and logs a newer version.
+    /// Starts the background task that calls `UpdateService.checkIfDue` every hour and logs its result.
     /// - Parameter application: The booted application.
     func didBootAsync(_ application: Application) async throws {
         let updates = application.updates
@@ -312,8 +312,14 @@ struct UpdateCheckLifecycle: LifecycleHandler {
             try? await Task.sleep(for: .seconds(30))
             while !Task.isCancelled {
                 do {
-                    if try await updates.checkIfDue(), let newer = updates.status.newerVersion {
-                        logger.notice("Neue WatchSwifty-Version verfügbar: v\(newer)")
+                    if try await updates.checkIfDue() {
+                        if let newer = updates.status.newerVersion {
+                            logger.notice("Neue WatchSwifty-Version verfügbar: v\(newer)")
+                        } else if let error = try await updates.settings().checkError {
+                            logger.warning("Update-Prüfung fehlgeschlagen: \(error)")
+                        } else {
+                            logger.info("Update-Prüfung: keine neuere Version")
+                        }
                     }
                 } catch {
                     logger.warning("Update-Prüfung fehlgeschlagen: \(error)")

@@ -102,12 +102,13 @@ func usesTitle(userID: UUID, title: Title, on db: any Database) async throws -> 
 ///   cleared.
 ///
 /// Finally, cached TMDB candidate lists of Netflix mappings and standard import entries older than 60 days are
-/// discarded. Errors are logged, never thrown; a failed refresh of one title does not stop the pass.
+/// discarded. Every deleted or cleared title is logged by name. Errors are logged, never thrown; a failed
+/// refresh of one title does not stop the pass.
 /// - Parameters:
 ///   - db: The database holding the catalog.
 ///   - provider: Creates TMDB clients for user tokens.
 ///   - cipher: Decrypts the users' stored TMDB tokens.
-///   - logger: Receives warnings and errors.
+///   - logger: Receives deleted and cleared titles, warnings and errors.
 ///   - now: The reference time for the age limits.
 ///   - refreshLimit: Maximum number of TMDB refreshes in this pass.
 /// - Returns: What the pass refreshed, deleted and cleared.
@@ -133,6 +134,7 @@ func maintainCatalog(db: any Database, provider: TMDBProvider, cipher: TokenCiph
                     try await Episode.query(on: db).filter(\.$title.$id == titleID).delete()
                     try await title.delete(on: db)
                     result.deleted += 1
+                    logger.info("TMDB-Cache: \(title.titleKind.logName) „\(title.name)“ gelöscht (von niemandem mehr genutzt)")
                     continue
                 }
                 // Only the tokens of those who use the title, never a stranger's; the next one when TMDB rejects one.
@@ -152,6 +154,7 @@ func maintainCatalog(db: any Database, provider: TMDBProvider, cipher: TokenCiph
                 }
                 if (title.refreshedAt ?? .distantPast) < hardCutoff, try await clearTMDBTexts(title, on: db) {
                     result.cleared += 1
+                    logger.info("TMDB-Cache: Texte von „\(title.name)“ geleert (180 Tage nicht aktualisiert)")
                 }
             }
         }

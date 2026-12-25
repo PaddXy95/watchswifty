@@ -134,6 +134,17 @@ struct AddUserEmail: AsyncMigration {
     }
 }
 
+extension User {
+    /// The username for a log line; the ID when the user cannot be loaded, so logging never fails the caller.
+    /// - Parameters:
+    ///   - id: The user's ID.
+    ///   - db: The database to read from.
+    /// - Returns: The username, or the ID as text.
+    static func logName(id: UUID, on db: any Database) async -> String {
+        (try? await User.find(id, on: db))?.username ?? id.uuidString
+    }
+}
+
 extension Request {
     /// The signed-in user.
     /// - Throws: `Abort(.unauthorized)` when the request is not authenticated.

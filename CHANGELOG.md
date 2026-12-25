@@ -4,6 +4,12 @@ All notable changes to WatchSwifty. Versions follow [SemVer](https://semver.org)
 
 ## [Unreleased]
 
+### Added
+- **Automatic actions in the server log:** `docker compose logs` now shows the daily run, every series and movie that
+  is added, updated or deleted in the TMDB cache, imports with their counts, sent notifications and update checks.
+  Before, the Docker image hid all of this and showed little more than the server start. Which titles a user watched
+  is not logged. `LOG_LEVEL=notice` makes the log quiet again, see [Log](docs/operations.md#log).
+
 ## [0.8.1] – 2026-12-22
 
 ### Fixed

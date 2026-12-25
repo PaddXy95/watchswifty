@@ -34,6 +34,29 @@ If there is a newer version, the footer shows admins „Update auf vX.Y.Z verfü
 **Admin → System** page shows the commands to update. The running version is shown on the left of the footer (after
 signing in) and at `http://<server>:8080/version`.
 
+## Log
+
+```bash
+docker compose logs -f watchswifty
+```
+
+The log is in German. At the default level `info` it lists what WatchSwifty does on its own:
+
+- the daily run: start, end with duration, and the totals of its steps;
+- every series or movie that is added to the TMDB cache, updated (with the number of new episodes) or deleted because
+  nobody uses it any more, whatever triggered it (daily run, import, opening a series);
+- Netflix and standard imports with their counts, the matching that follows, and „Alle Daten von TMDB neu laden“
+  (reload all data from TMDB);
+- sent notifications, update checks and cleanups;
+- failures as warnings or errors.
+
+Lines with a username contain counts only, never what that user watched. What users click themselves (checking off,
+rating, deleting an entry) and single page requests are not logged. Every running series is updated once a day, so a
+large library adds a few dozen lines per day.
+
+For a quieter log set `LOG_LEVEL=notice` in `.env` (starts, notices, warnings and errors only); with an older
+`docker-compose.yml`, add `LOG_LEVEL: ${LOG_LEVEL:-info}` to its `environment` section first.
+
 ## Backup and restore
 
 All data lives in one SQLite file in the volume (`/data/watchswifty.sqlite`). The secrets in it are encrypted (see

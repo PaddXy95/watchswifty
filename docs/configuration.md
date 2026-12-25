@@ -15,6 +15,7 @@ here, see [Mail](email.md) and [Single sign-on](sso.md).
 | `TOKEN_KEY_FILE` | no | File with the key instead of `TOKEN_KEY` (for example a Docker secret) |
 | `PUBLIC_ORIGIN` | no | Public address(es) behind a reverse proxy, comma-separated, for example `https://nas.lan:8443` |
 | `PASSWORD_LOGIN` | no | Only `true`: emergency switch that forces password login, see [Single sign-on](sso.md#emergency-access-and-changing-the-provider) |
+| `LOG_LEVEL` | no | How much the server logs, default `info` (Docker image), see [Log](operations.md#log) |
 | `DATABASE_PATH` | no | Default `/data/watchswifty.sqlite` |
 | `HOST` / `PORT` | no | Default `0.0.0.0` / `8080` |
 

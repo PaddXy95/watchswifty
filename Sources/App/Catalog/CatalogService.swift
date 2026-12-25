@@ -41,11 +41,14 @@ struct CatalogService {
     /// A movie updates only its `titles` row. A series also loads every season and upserts its episodes in one
     /// transaction; episodes TMDB no longer returns are kept (watches point to them), they just stop being "current".
     /// Missing optional fields are stored as `""`/`0` so "TMDB has none" differs from "not fetched yet" (nil).
+    /// Every successful refresh is logged with the title's name, however it was started.
     /// - Parameters:
     ///   - title: The title to refresh; a new, unsaved title is inserted.
     ///   - now: The refresh time stored on the title and on returned episodes.
     /// - Throws: `TMDBError` from the client (a missing IMDb id for a series is tolerated), or database errors.
     func refresh(_ title: Title, now: Date = .now) async throws {
+        let isNew = title.id == nil
+        var newEpisodes = 0
         switch title.titleKind {
         case .movie:
             let movie = try await tmdb.movie(id: title.tmdbID)
@@ -78,11 +81,16 @@ struct CatalogService {
             title.genreList = Genre.from(tmdbIDs: series.genreIDs)
             title.refreshedAt = now
             let episodes = seasons.flatMap { $0 }
-            try await db.transaction { db in
+            newEpisodes = try await db.transaction { db in
                 try await title.save(on: db)
-                try await upsertEpisodes(episodes, titleID: title.requireID(), now: now, on: db)
+                return try await upsertEpisodes(episodes, titleID: title.requireID(), now: now, on: db)
             }
         }
+        var message = "TMDB: \(title.titleKind.logName) „\(title.name)“ \(isNew ? "neu aufgenommen" : "aktualisiert")"
+        if newEpisodes > 0 {
+            message += ", " + (isNew ? countLabel(newEpisodes, "Folge", "Folgen") : countLabel(newEpisodes, "neue Folge", "neue Folgen"))
+        }
+        db.logger.info("\(message)")
     }
 
     /// Refreshes the title only when it was never refreshed or its last refresh is at least `maxAge` old.
@@ -113,8 +121,10 @@ struct CatalogService {
     ///   - titleID: The series' ID.
     ///   - now: The refresh time.
     ///   - db: The database (the caller's transaction).
+    /// - Returns: The number of inserted episodes.
     /// - Throws: Database errors.
-    private func upsertEpisodes(_ fetched: [TMDBEpisode], titleID: UUID, now: Date, on db: any Database) async throws {
+    private func upsertEpisodes(_ fetched: [TMDBEpisode], titleID: UUID, now: Date, on db: any Database) async throws -> Int {
+        var inserted = 0
         let existing = try await Episode.query(on: db).filter(\.$title.$id == titleID).all()
         var byKey = Dictionary(existing.map { ("\($0.season)/\($0.number)", $0) }, uniquingKeysWith: { first, _ in first })
         for item in fetched {
@@ -139,6 +149,7 @@ struct CatalogService {
                 episode.lastSeenAt = now
                 try await episode.save(on: db)
                 byKey[key] = episode
+                inserted += 1
             }
         }
         let returned = Set(fetched.map { "\($0.season)/\($0.number)" }).compactMap { byKey[$0]?.id }
@@ -146,6 +157,7 @@ struct CatalogService {
             try await Episode.query(on: db).filter(\.$title.$id == titleID).filter(\.$id ~~ returned)
                 .set(\.$lastSeenAt, to: now).update()
         }
+        return inserted
     }
 }
 

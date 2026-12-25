@@ -52,6 +52,8 @@ ENV APP_VERSION=$APP_VERSION
 ENV GIT_COMMIT=$GIT_COMMIT
 
 ENV DATABASE_PATH=/data/watchswifty.sqlite
+# Vapor hides `info` in production; the automatic actions (refreshes, imports, daily run) are logged at that level.
+ENV LOG_LEVEL=info
 VOLUME /data
 EXPOSE 8080
 

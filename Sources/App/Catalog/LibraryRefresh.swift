@@ -60,7 +60,7 @@ actor LibraryRefreshWorker {
     /// - Parameters:
     ///   - db: The database holding the catalog.
     ///   - provider: Creates the TMDB client for a user's token.
-    ///   - logger: Receives warnings about failed titles.
+    ///   - logger: Receives the result of each run and warnings about failed titles.
     ///   - matching: Kicked when refreshed series put unmatched Netflix rows back to pending.
     init(db: any Database, provider: TMDBProvider, logger: Logger, matching: MatchingWorker) {
         self.db = db
@@ -122,14 +122,15 @@ actor LibraryRefreshWorker {
     }
 
     /// Reloads the titles one by one, updating the user's state; an invalid token (`TMDBError.unauthorized`) stops the
-    /// run with an error, other failures are counted and skipped. Kicks the matching worker if unmatched rows were
-    /// requeued.
+    /// run with an error, other failures are counted and skipped. Logs the result. Kicks the matching worker if
+    /// unmatched rows were requeued.
     /// - Parameters:
     ///   - userID: The user.
     ///   - titles: The titles to reload.
     ///   - token: The user's TMDB token.
     private func run(userID: UUID, titles: [Title], token: String) async {
         let catalog = CatalogService(db: db, tmdb: provider.make(token))
+        let username = await User.logName(id: userID, on: db)
         var requeued = 0
         for title in titles {
             if Task.isCancelled { break }
@@ -149,6 +150,9 @@ actor LibraryRefreshWorker {
         states[userID]?.running = false
         states[userID]?.finishedAt = .now
         tasks[userID] = nil
+        if let state = states[userID] {
+            logger.info("Alle Daten neu laden für \(username): \(state.done) von \(state.total) Titeln, \(state.failed) fehlgeschlagen\(state.done < state.total ? ", abgebrochen" : "")")
+        }
         if requeued > 0 { await matching.kick() }
     }
 }

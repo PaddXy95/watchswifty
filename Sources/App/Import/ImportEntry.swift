@@ -174,7 +174,7 @@ struct ImportEntryService {
         }
     }
 
-    /// Parses an uploaded file and replaces the user's earlier entries.
+    /// Parses an uploaded file and replaces the user's earlier entries; the counts are logged with the username.
     ///
     /// - Parameters:
     ///   - userID: The uploading user.
@@ -193,6 +193,8 @@ struct ImportEntryService {
         guard !drafts.isEmpty else { throw APIError.validation(Self.emptyMessage) }
         guard drafts.count <= maxTitles else { throw APIError.validation(Self.tooManyTitlesMessage(limit: maxTitles)) }
         try await replace(userID: userID, drafts: drafts)
+        let username = await User.logName(id: userID, on: db)
+        db.logger.info("Standard-Import von \(username): \(drafts.count) Titel, \(countLabel(file.skippedRows, "Zeile", "Zeilen")) übersprungen")
         return ImportUploadSummary(titles: drafts.count, skippedRows: file.skippedRows)
     }
 
