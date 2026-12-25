@@ -48,7 +48,7 @@ nutzbar sein *(Nutzer)*.
 
 **Wie die Texte im Code stehen** *(Claude)*
 
-- **Beide Sprachen nebeneinander an der Fundstelle, `tr("Konto", "Account")` – gewählt.** Der Compiler erzwingt beide
+- **Beide Sprachen nebeneinander an der Fundstelle, `loc("Konto", "Account")` – gewählt.** Der Compiler erzwingt beide
   Fassungen, Interpolation und Einzahl/Mehrzahl bleiben normales Swift, und beim Ändern eines Textes sieht man die
   andere Sprache sofort. Nachteil: längere Zeilen, und eine dritte Sprache würde einen Umbau bedeuten.
 - Übersetzungsdateien (`.strings`/JSON mit Schlüsseln): gut für viele Sprachen und externe Übersetzer. Fehlende
@@ -82,8 +82,8 @@ bekommt den Wert im Test mit `withValue`.
 
 ## 2. Texte
 
-- `tr(_ german:, _ english:)` gibt die Fassung der geltenden Sprache zurück und wertet nur diese aus.
-- Seiten werden schon beim Erzeugen von `HTMLResponse` fertig gerendert, `tr` funktioniert also in jedem
+- `loc(_ german:, _ english:)` gibt die Fassung der geltenden Sprache zurück und wertet nur diese aus.
+- Seiten werden schon beim Erzeugen von `HTMLResponse` fertig gerendert, `loc` funktioniert also in jedem
   Elementary-`body`. Passt die Wortstellung um einen Link herum nicht, bekommt der Absatz je Sprache einen eigenen Zweig.
 - **Kein Text in `static let`.** Rund 45 Meldungen (`AccountValidation`, `OIDCSettings`, `APIError.unauthorized`,
   `StatsPage.monthNames`, …) würden sonst die Sprache des ersten Zugriffs behalten. Sie werden zu berechneten
@@ -169,6 +169,10 @@ Ohne eigene Wahl gilt für die Verfügbarkeit heute Deutschland. Künftig gilt d
 Damit sich für bestehende Benutzer nichts ändert, schreibt eine Migration bei allen ohne eigene Wahl `DE` fest. Nur neu
 angelegte Benutzer bekommen den neuen Standard.
 
+Die Liste der Streamingdienste unter **Konto → Streamingdienste** richtet sich nach dem eingestellten Land *(Nutzer)*: Neue
+Benutzer sehen gleich die Dienste ihres voreingestellten Landes, ein Wechsel des Landes lädt die Liste neu. Das ist
+heute schon so gebaut und wird mit Tests abgesichert.
+
 ## 7. Netflix-Import
 
 Der Parser kennt schon `Season`, `Part`, `Volume` und `Limited Series`. Dazu kommen:
@@ -187,7 +191,7 @@ Netflix-Bezeichnungen; der Dateiname `NetflixViewingHistory.csv` ist gleich.
 Zwei Tests verhindern, dass deutsche Texte übrig bleiben oder später neu dazukommen:
 
 1. **Quelltext-Test:** durchsucht `Sources/App` nach Zeichenketten mit Umlauten, „…“ oder typischen deutschen Wörtern
-   außerhalb von `tr(…)`. Kommentare zählen nicht. Bewusste Ausnahmen (Netflix-Kennzeichen, Titelvergleich) stehen in
+   außerhalb von `loc(…)`. Kommentare zählen nicht. Bewusste Ausnahmen (Netflix-Kennzeichen, Titelvergleich) stehen in
    einer kurzen Liste im Test.
 2. **Seiten-Test:** ruft auf einem englischen Server mit Beispieldaten jede Seite, typische Fehler und jede Mail ab und
    prüft den sichtbaren Text gegen eine Liste deutscher Wörter. Er findet kurze Wörter wie „Konto“ oder „Suche“, die
