@@ -78,6 +78,10 @@ struct StandardImporter {
     /// Viewings are saved as manual watches (a future or invalid date is stored as undated); new viewings unhide the
     /// title and may end a „Später ansehen“ (watch later) entry, the rating replaces the old one and the comment is
     /// appended when new. Nothing is written when a new upload replaced the entry meanwhile.
+    ///
+    /// Entries of a WatchSwifty export (`extras` set) follow spec `2026-12-25-data-export-design.md` §4 instead: repeated
+    /// viewings are kept (`newViewings(planned:existing:)`) with their time of entry, and lists and season comments are
+    /// taken over.
     /// - Parameters:
     ///   - entry: The entry to record.
     ///   - tmdbID: The TMDB ID of the chosen title (in the entry's kind).
@@ -90,6 +94,7 @@ struct StandardImporter {
         let titleID = try title.requireID()
         let userID = entry.$user.id
         let planned = entry.watchList
+        let extras = entry.extrasValue
 
         var episodeIDs: [String: UUID] = [:]
         if kind == .tv {
@@ -121,12 +126,15 @@ struct StandardImporter {
         let episodeByKey = episodeIDs
         try await db.transaction { db in
             guard try await ImportEntry.find(entryID, on: db) != nil else { return }
-            let userTitle = try await WatchService(db: db, today: { today }).userTitle(userID: userID, titleID: titleID)
+            // Before `userTitle` creates the library entry: whether the user knows the title already.
             var existing = try await Watch.query(on: db).filter(\.$user.$id == userID).filter(\.$title.$id == titleID).all()
-            var added = 0
+            let known = try await UserTitle.query(on: db).filter(\.$user.$id == userID).filter(\.$title.$id == titleID).first()
+            let isNew = known == nil && existing.isEmpty
+            let userTitle = try await WatchService(db: db, today: { today }).userTitle(userID: userID, titleID: titleID)
+
+            var viewings: [PlannedViewing] = []
             var missing = 0
-            var latest: String?
-            for watch in planned {
+            for (position, watch) in planned.enumerated() {
                 var episodeID: UUID?
                 if kind == .tv {
                     guard let season = watch.season, let number = watch.episode, let id = episodeByKey["\(season)#\(number)"] else {
@@ -136,45 +144,127 @@ struct StandardImporter {
                     episodeID = id
                 }
                 let day = watch.day.flatMap { CalendarDay.isValid($0) && $0 <= today ? $0 : nil }
-                let known = existing.contains { other in
-                    guard other.$episode.id == episodeID else { return false }
-                    guard let day else { return true }
-                    return other.watchedOn.map { abs(CalendarDay.daysBetween($0, day)) <= 1 } ?? false
-                }
-                if known { continue }
-                let new = Watch(userID: userID, titleID: titleID, episodeID: episodeID, watchedOn: day, service: watch.service,
-                                origin: .manual)
+                viewings.append(PlannedViewing(key: ViewingKey(episodeID: episodeID, day: day), source: watch, position: position))
+            }
+            let fresh = extras == nil
+                ? Self.unknownViewings(viewings, existing: existing)
+                : newViewings(planned: viewings.map(\.key), existing: existing.map { ViewingKey(episodeID: $0.$episode.id, day: $0.watchedOn) })
+                    .map { viewings[$0] }
+            for viewing in fresh {
+                let new = Watch(userID: userID, titleID: titleID, episodeID: viewing.key.episodeID, watchedOn: viewing.key.day,
+                                service: viewing.source.service, origin: .manual)
                 try await new.save(on: db)
+                if extras != nil, let recordedAt = viewing.recordedAt {
+                    new.createdAt = recordedAt   // Fluent sets it on create, so it takes a second save
+                    try await new.save(on: db)
+                }
                 existing.append(new)
-                added += 1
-                latest = max(latest ?? "", day ?? "")
             }
             // Imported history only ends a „Später ansehen“ entry when dated on or after the day of adding.
-            if added > 0 {
+            if !fresh.isEmpty {
                 try await WatchLaterService(db: db).removeAfterWatch(userID: userID, titleID: titleID,
-                                                                     day: latest.flatMap { $0.isEmpty ? nil : $0 }, origin: .import)
+                                                                     day: fresh.compactMap(\.key.day).max(), origin: .import)
             }
 
-            if added > 0 { userTitle.hidden = false }
+            if !fresh.isEmpty { userTitle.hidden = false }
             if let rating = entry.rating { userTitle.rating = rating }
-            if let comment = entry.comment {
-                let current = userTitle.comment ?? ""
-                if current.isEmpty {
-                    userTitle.comment = comment
-                } else if !current.contains(comment) {
-                    let merged = current + "\n\n" + comment
-                    if merged.count <= WatchService.maxCommentLength { userTitle.comment = merged }
-                }
-            }
+            if let comment = entry.comment { userTitle.comment = Self.merged(userTitle.comment, with: comment) }
+            if let extras, kind == .tv, isNew, extras.hidden { userTitle.hidden = true }
             try await userTitle.save(on: db)
+            if let extras {
+                try await Self.apply(extras, userID: userID, title: title, lastSeen: existing.compactMap(\.watchedOn).max(), today: today,
+                                     on: db)
+            }
 
             entry.status = ImportEntryStatus.imported.rawValue
             entry.tmdbID = tmdbID
             entry.missingEpisodes = missing
-            entry.addedWatches = added
+            entry.addedWatches = fresh.count
             entry.setCandidates([])
             entry.error = nil
             try await entry.save(on: db)
+        }
+    }
+
+    /// A viewing of the file whose episode is known.
+    private struct PlannedViewing {
+        let key: ViewingKey
+        let source: ImportWatch
+        /// Position among the title's viewings in the file.
+        let position: Int
+
+        /// The time of entry to store: as in the file, else the start of the day watched (in file order within a day),
+        /// else nil for the time of the import.
+        var recordedAt: Date? {
+            source.recordedAt ?? key.day.flatMap(CalendarDay.date)?.addingTimeInterval(TimeInterval(position))
+        }
+    }
+
+    /// The CSV rule: a viewing is new unless the same movie/episode was seen within ±1 day or, for an undated one, at
+    /// all; viewings of the file count as well, so repeated undated rows give one viewing.
+    /// - Parameters:
+    ///   - viewings: The viewings of the file.
+    ///   - existing: The user's viewings of the title.
+    /// - Returns: The viewings to add.
+    private static func unknownViewings(_ viewings: [PlannedViewing], existing: [Watch]) -> [PlannedViewing] {
+        var known = existing.map { ViewingKey(episodeID: $0.$episode.id, day: $0.watchedOn) }
+        return viewings.filter { viewing in
+            let isKnown = known.contains { other in
+                guard other.episodeID == viewing.key.episodeID else { return false }
+                guard let day = viewing.key.day else { return true }
+                return other.day.map { abs(CalendarDay.daysBetween($0, day)) <= 1 } ?? false
+            }
+            if !isKnown { known.append(viewing.key) }
+            return !isKnown
+        }
+    }
+
+    /// Adds an imported comment to the stored one: appended after a blank line unless already contained or too long.
+    /// - Parameters:
+    ///   - current: The stored comment.
+    ///   - comment: The comment of the file.
+    /// - Returns: The comment to store.
+    private static func merged(_ current: String?, with comment: String) -> String {
+        guard let current, !current.isEmpty else { return comment }
+        guard !current.contains(comment) else { return current }
+        let merged = current + "\n\n" + comment
+        return merged.count <= WatchService.maxCommentLength ? merged : current
+    }
+
+    /// Takes over the lists and season comments of a WatchSwifty export; only adds, never removes.
+    ///
+    /// Following starts now, so episodes announced earlier are not reported. The title goes on „Später ansehen“ (watch
+    /// later) with the day of the file unless it is listed already or was watched on a later day; its offers are fetched by
+    /// the next daily pass, which records them as known.
+    /// - Parameters:
+    ///   - extras: The extras of the entry.
+    ///   - userID: The user.
+    ///   - title: The matched title.
+    ///   - lastSeen: The newest day the user watched the title, imported viewings included.
+    ///   - today: Today as `YYYY-MM-DD`.
+    ///   - db: The transaction.
+    /// - Throws: `TrackingError` or a database error.
+    private static func apply(_ extras: ImportExtras, userID: UUID, title: Title, lastSeen: String?, today: String,
+                              on db: any Database) async throws {
+        let titleID = try title.requireID()
+        if title.titleKind == .tv {
+            let tracking = WatchService(db: db, today: { today })
+            if extras.following { try await tracking.setFollowed(userID: userID, titleID: titleID, followed: true) }
+            if !extras.seasonComments.isEmpty {
+                var stored = try await tracking.seasonComments(userID: userID, titleID: titleID)
+                for note in extras.seasonComments {
+                    let comment = merged(stored[note.season], with: note.comment)
+                    guard comment != stored[note.season] else { continue }
+                    stored[note.season] = comment
+                    try await tracking.setSeasonComment(userID: userID, titleID: titleID, season: note.season, comment: comment)
+                }
+            }
+        }
+        if let since = extras.watchLaterSince.map({ min($0, today) }), (lastSeen ?? "") <= since,
+           try await !WatchLaterService(db: db).contains(userID: userID, titleID: titleID), let day = CalendarDay.date(since) {
+            // Noon UTC, so the day shown is the same in (almost) every time zone.
+            try await WatchLaterEntry(userID: userID, titleID: titleID, addedAt: day.addingTimeInterval(12 * 3600), addedOn: since)
+                .create(on: db)
         }
     }
 
