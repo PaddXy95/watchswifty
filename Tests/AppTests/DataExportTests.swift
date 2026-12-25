@@ -23,7 +23,7 @@ struct DataExportTests {
         let watch = Watch(userID: try user.requireID(), titleID: try title.requireID(), episodeID: try episode?.requireID(),
                           watchedOn: day, service: service, origin: origin)
         try await watch.save(on: app.db)
-        watch.createdAt = try #require(ExportTime.date(recordedAt))
+        watch.createdAt = ExportTime.date(recordedAt)
         try await watch.save(on: app.db)
         return watch
     }

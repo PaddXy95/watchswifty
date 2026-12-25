@@ -1222,6 +1222,25 @@ paths:
                   $ref: "#/components/schemas/StreamingRegion"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /v1/export:
+    get:
+      operationId: exportData
+      tags: [Account]
+      summary: Download the user's own tracking data
+      description: >-
+        A JSON file in its own versioned format (viewings, ratings, comments, lists; no account data or settings), see
+        docs/import.md. It can be uploaded to `POST /v1/imports/standard` of any WatchSwifty server.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: The export file (JSON)
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /v1/imports/netflix:
     post:
       operationId: uploadNetflix

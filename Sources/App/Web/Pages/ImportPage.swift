@@ -52,6 +52,18 @@ struct ImportPage: HTML {
                 }
             }
             section {
+                h2 { "Deine Daten" }
+                p(.class("muted")) {
+                    "Lade Verlauf, Bewertungen, Kommentare und Listen als Datei herunter. "
+                    "In einem anderen WatchSwifty kannst du sie wieder einlesen."
+                }
+                p {
+                    a(.href("/export"), .class("button"), .custom(name: "download", value: "")) { "Daten exportieren" }
+                    " "
+                    a(.href("/import/standard")) { "Export einlesen" }
+                }
+            }
+            section {
                 h2 { "Zu prüfen" }
                 if state.review.isEmpty { p(.class("muted")) { "Nichts zu prüfen." } }
                 div(.class("card-list")) {
