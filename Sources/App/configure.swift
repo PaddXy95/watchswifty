@@ -109,6 +109,7 @@ func configure(_ app: Application, config: AppConfig, tmdbProvider: TMDBProvider
     app.migrations.add(CreateTitleAvailability())
     app.migrations.add(CreateStreamingServices())
     app.migrations.add(CreateAvailabilityNotice())
+    app.migrations.add(AddImportEntryExtras())
 
     try routes(app)
     try await app.autoMigrate()
