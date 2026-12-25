@@ -3,6 +3,9 @@ import Foundation
 /// Whether a title is a series or a movie; the raw values are TMDB's path segments.
 enum TitleKind: String, Codable, Sendable, CaseIterable {
     case tv, movie
+
+    /// German name for one title of this kind, as used in the server log.
+    var logName: String { self == .tv ? "Serie" : "Film" }
 }
 
 /// A series or movie from a TMDB search or find result.

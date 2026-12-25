@@ -103,7 +103,10 @@ actor MatchingWorker {
             rerunRequested = false
             do {
                 let result = try await processAll()
-                logger.info("Zuordnung: \(result.matched) zugeordnet, \(result.unmatched) nicht zugeordnet, \(result.awaitingReview) zu prüfen")
+                // A start without pending rows (every boot) is not worth a line.
+                if result != MatchingRunResult() {
+                    logger.info("Zuordnung: \(result.matched) zugeordnet, \(result.unmatched) nicht zugeordnet, \(result.awaitingReview) zu prüfen")
+                }
             } catch {
                 logger.error("Matching failed: \(error)")
                 await recordForPendingUsers("Zuordnung fehlgeschlagen: \(error)")

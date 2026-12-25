@@ -116,7 +116,8 @@ func backfillDetails(db: any Database, provider: TMDBProvider, cipher: TokenCiph
 /// as the last run only when it completed.
 ///
 /// Also deletes expired App API device tokens, password links, OIDC link tokens and idle web sessions, and requeues
-/// unmatched Netflix rows of refreshed series. A failing step does not stop the pass; failures are logged, except for
+/// unmatched Netflix rows of refreshed series. The log gets a line at the start and the end. A failing
+/// step does not stop the pass; failures are logged, except for
 /// the token and session cleanups, which are skipped silently.
 /// - Parameters:
 ///   - application: The application providing database, TMDB provider, workers and settings.
@@ -128,6 +129,9 @@ func runDailyPass(_ application: Application, now: Date = .now) async {
     let worker = application.matchingWorker
     let logger = application.logger
     let cipher = application.tokenCipher
+    let clock = ContinuousClock()
+    let started = clock.now
+    logger.info("Täglicher Durchgang gestartet")
     let filled = await backfillDetails(db: db, provider: provider, cipher: cipher, logger: logger)
     if filled > 0 { logger.info("Laufzeiten/Genres nachgeladen: \(filled) Titel") }
     if let expired = try? await APITokenService(db: db).deleteExpired(), expired > 0 {
@@ -175,10 +179,22 @@ func runDailyPass(_ application: Application, now: Date = .now) async {
         logger.info("Benachrichtigungen: \(notified.sent) verschickt, \(notified.failed) fehlgeschlagen")
     }
     // Only a complete pass counts (its start time): one cut short by a shutdown is repeated after the restart.
-    guard !Task.isCancelled else { return }
+    guard !Task.isCancelled else {
+        logger.info("Täglicher Durchgang abgebrochen")
+        return
+    }
     do { try await application.notificationSettings.markRun(at: now) } catch {
         logger.warning("Täglicher Durchgang: Zeitpunkt nicht gespeichert: \(error)")
     }
+    logger.info("Täglicher Durchgang beendet (\(shortDuration(clock.now - started)))")
+}
+
+/// A duration for the log: whole seconds below a minute, else whole minutes.
+/// - Parameter duration: The elapsed time.
+/// - Returns: For example `12 s` or `3 min`.
+func shortDuration(_ duration: Duration) -> String {
+    let seconds = duration.components.seconds
+    return seconds < 60 ? "\(seconds) s" : "\(seconds / 60) min"
 }
 
 /// Runs the daily pass at the admin's time (server time zone). After a start it runs at once (after 60 s) only when
