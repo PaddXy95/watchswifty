@@ -1,6 +1,6 @@
 # Englische Oberfläche
 
-Stand: 25.12.2026 · Status: Entwurf, wartet auf Freigabe
+Stand: 25.12.2026 · Status: freigegeben
 
 Markierung: *(Nutzer)* = im Gespräch entschieden, *(Claude)* = Vorschlag, korrigierbar.
 
