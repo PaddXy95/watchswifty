@@ -18,6 +18,10 @@ All notable changes to WatchSwifty. Versions follow [SemVer](https://semver.org)
 - The page **Aus anderen Trackern importieren** (import from other trackers) is now called **Aus Datei importieren**
   (import from a file) and takes both the CSV and the export. The CSV import works as before.
 
+### Fixed
+- **Large imports from other trackers:** the first title could stay unfinished with „database is locked“ until „Erneut
+  versuchen“ (try again).
+
 ## [0.8.1] – 2026-12-22
 
 ### Fixed

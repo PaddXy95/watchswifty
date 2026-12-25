@@ -125,6 +125,9 @@ struct StandardImporter {
         let entryID = try entry.requireID()
         let episodeByKey = episodeIDs
         try await db.transaction { db in
+            // Write first: a SQLite transaction that starts by reading fails with „database is locked“ instead of waiting
+            // when another connection (the upload's own request) writes at the same time.
+            try await ImportEntry.query(on: db).filter(\.$id == entryID).set(\.$error, to: nil).update()
             guard try await ImportEntry.find(entryID, on: db) != nil else { return }
             // Before `userTitle` creates the library entry: whether the user knows the title already.
             var existing = try await Watch.query(on: db).filter(\.$user.$id == userID).filter(\.$title.$id == titleID).all()
