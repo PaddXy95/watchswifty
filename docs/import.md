@@ -32,14 +32,16 @@ Netflix import. The file is not encrypted.
 
 ### Reading it into an account with data
 
-An import only adds, it never deletes. Reading the same file again changes nothing.
+An import never deletes viewings, ratings or comments. Reading the same file again changes nothing.
 
 - **Viewings** already there (same movie or episode, same day ±1) are not added again. Each of them stands for one
   viewing of the file, so an episode watched three times stays watched three times.
 - **Ratings** of the file replace existing ones. **Comments** are appended unless the text is already there.
 - **Beobachten** starts on the day of the import, so older episodes are not reported as new.
-- **Ausgeblendet** is only taken over for series that were not in the library before.
-- **Später ansehen** keeps the original day. Titles you watched after that day are not put on the list again. Offers of
+- **Ausgeblendet** is only taken over for series that were not in the library before. New viewings show a hidden series
+  again.
+- **Später ansehen** keeps the original day. Titles you watched after that day are not put on the list again, and
+  new viewings from the file dated on or after the day of adding take a title off your list. Offers of
   the streaming services appear after the next daily run.
 
 ### File format

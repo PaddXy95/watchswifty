@@ -193,6 +193,20 @@ struct ExportImportTests {
         }
     }
 
+    /// An undated viewing entered after the day of the list keeps the title off it when the same file is read again.
+    @Test func watchLaterStaysOffAfterUndatedViewing() async throws {
+        try await withWorld { (world: World) async throws in
+            let extras = ImportExtras(watchLaterSince: "2026-10-01")
+            try await world.record(.movie, extras: extras)
+            #expect(try await world.later() != nil)
+            let watch = try await world.tracking.markMovie(userID: world.userID, titleID: world.title(.movie).requireID(), day: nil, service: nil)
+            try await world.tracking.editWatch(userID: world.userID, watchID: watch.requireID(), day: nil, service: nil)
+            #expect(try await world.later() == nil)
+            try await world.record(.movie, extras: extras)
+            #expect(try await world.later() == nil)
+        }
+    }
+
     @Test func watchLaterFutureIsToday() async throws {
         try await withWorld { (world: World) async throws in
             try await world.record(.movie, extras: ImportExtras(watchLaterSince: "2027-01-01"))

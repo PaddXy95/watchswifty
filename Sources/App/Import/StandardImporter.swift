@@ -130,9 +130,11 @@ struct StandardImporter {
             try await ImportEntry.query(on: db).filter(\.$id == entryID).set(\.$error, to: nil).update()
             guard try await ImportEntry.find(entryID, on: db) != nil else { return }
             // Before `userTitle` creates the library entry: whether the user knows the title already.
-            var existing = try await Watch.query(on: db).filter(\.$user.$id == userID).filter(\.$title.$id == titleID).all()
+            let existing = try await Watch.query(on: db).filter(\.$user.$id == userID).filter(\.$title.$id == titleID).all()
             let known = try await UserTitle.query(on: db).filter(\.$user.$id == userID).filter(\.$title.$id == titleID).first()
             let isNew = known == nil && existing.isEmpty
+            // Undated viewings entered by hand count on the day of entry, as everywhere (`ViewingMoment`).
+            let seenBefore = existing.map { ViewingMoment($0).day }
             let userTitle = try await WatchService(db: db, today: { today }).userTitle(userID: userID, titleID: titleID)
 
             var viewings: [PlannedViewing] = []
@@ -161,7 +163,6 @@ struct StandardImporter {
                     new.createdAt = recordedAt   // Fluent sets it on create, so it takes a second save
                     try await new.save(on: db)
                 }
-                existing.append(new)
             }
             // Imported history only ends a „Später ansehen“ entry when dated on or after the day of adding.
             if !fresh.isEmpty {
@@ -175,8 +176,8 @@ struct StandardImporter {
             if let extras, kind == .tv, isNew, extras.hidden { userTitle.hidden = true }
             try await userTitle.save(on: db)
             if let extras {
-                try await Self.apply(extras, userID: userID, title: title, lastSeen: existing.compactMap(\.watchedOn).max(), today: today,
-                                     on: db)
+                let lastSeen = (seenBefore + fresh.compactMap(\.key.day)).max()
+                try await Self.apply(extras, userID: userID, title: title, lastSeen: lastSeen, today: today, on: db)
             }
 
             entry.status = ImportEntryStatus.imported.rawValue
@@ -243,7 +244,7 @@ struct StandardImporter {
     ///   - extras: The extras of the entry.
     ///   - userID: The user.
     ///   - title: The matched title.
-    ///   - lastSeen: The newest day the user watched the title, imported viewings included.
+    ///   - lastSeen: The newest day the user watched the title, dated viewings of the file included.
     ///   - today: Today as `YYYY-MM-DD`.
     ///   - db: The transaction.
     /// - Throws: `TrackingError` or a database error.

@@ -163,7 +163,12 @@ struct DataRoundTripTests {
             }
             // The multipart parser is slow in debug builds; the exact 20 MB limit is checked in `ExportFileParserTests`.
             #expect(try await upload(app, headers, padded(7 * 1024 * 1024), path: path).0 == .ok)
-            #expect(try await upload(app, headers, padded(22 * 1024 * 1024), path: path).0 == .payloadTooLarge)
+            let (status, body) = try await upload(app, headers, padded(22 * 1024 * 1024), path: path)
+            #expect(status == .payloadTooLarge)
+            #expect(!body.contains("NetflixViewingHistory"))
+            if !path.hasPrefix("/api") {
+                #expect(body.contains("Die Datei ist zu groß (Export höchstens 20 MB, CSV höchstens 5 MB)."))
+            }
             let csv = Data(("type,title\n" + String(repeating: "x", count: 5 * 1024 * 1024)).utf8)
             #expect(try await upload(app, headers, csv, path: path).0 == .payloadTooLarge)
         }
