@@ -27,7 +27,10 @@ struct ImportPage: HTML {
     let state: ImportState
 
     /// Mapping filters as (query value, label).
-    private let filters = [("all", "Alle"), ("auto", "automatisch"), ("confirmed", "bestätigt"), ("ignored", "ignoriert")]
+    private var filters: [(String, String)] {
+        [("all", loc("Alle", "All")), ("auto", loc("automatisch", "automatic")), ("confirmed", loc("bestätigt", "confirmed")),
+         ("ignored", loc("ignoriert", "ignored"))]
+    }
 
     var body: some HTML {
         PageLayout(title: "Import", nav: navContext) {
@@ -36,53 +39,56 @@ struct ImportPage: HTML {
             section(.class("import-upload")) {
                 h2 { "Upload" }
                 p(.class("muted")) {
-                    "Netflix im Browser: Konto → Einstellungen → Titelverlauf → ganz unten „Alle herunterladen“. Die Datei heißt NetflixViewingHistory.csv."
+                    loc("Netflix im Browser: Konto → Einstellungen → Titelverlauf → ganz unten „Alle herunterladen“. Die Datei heißt NetflixViewingHistory.csv.",
+                        "Netflix in the browser: Account → Settings → Viewing activity → “Download all” at the very bottom. The file is called NetflixViewingHistory.csv.")
                 }
                 Messages(error: error, notice: summary.map {
-                    "\($0.new) neu, \($0.known) bereits bekannt, \($0.skipped) übersprungen (leerer Titel)"
+                    loc("\($0.new) neu, \($0.known) bereits bekannt, \($0.skipped) übersprungen (leerer Titel)",
+                        "\($0.new) new, \($0.known) already known, \($0.skipped) skipped (empty title)")
                 })
                 form(.method(.post), .action("/import"), .custom(name: "enctype", value: "multipart/form-data")) {
                     input(.type(.file), .name("file"), .custom(name: "accept", value: ".csv,text/csv"), .required)
-                    button(.type(.submit), .class("primary")) { "Hochladen" }
+                    button(.type(.submit), .class("primary")) { loc("Hochladen", "Upload") }
                 }
                 state.progress
                 p(.class("muted")) {
-                    "Verlauf aus einem anderen Tracker? "
-                    a(.href("/import/standard")) { "Aus Datei importieren" }
+                    loc("Verlauf aus einem anderen Tracker? ", "History from another tracker? ")
+                    a(.href("/import/standard")) { loc("Aus Datei importieren", "Import from file") }
                 }
             }
             section {
-                h2 { "Deine Daten" }
+                h2 { loc("Deine Daten", "Your data") }
                 p(.class("muted")) {
-                    "Lade Verlauf, Bewertungen, Kommentare und Listen als Datei herunter. "
-                    "In einem anderen WatchSwifty kannst du sie wieder einlesen."
+                    loc("Lade Verlauf, Bewertungen, Kommentare und Listen als Datei herunter. ", "Download your history, ratings, comments and lists as a file. ")
+                    loc("In einem anderen WatchSwifty kannst du sie wieder einlesen.", "You can import it again in another WatchSwifty.")
                 }
                 p {
-                    a(.href("/export"), .class("button"), .custom(name: "download", value: "")) { "Daten exportieren" }
+                    a(.href("/export"), .class("button"), .custom(name: "download", value: "")) { loc("Daten exportieren", "Export data") }
                     " "
-                    a(.href("/import/standard")) { "Export einlesen" }
+                    a(.href("/import/standard")) { loc("Export einlesen", "Import an export") }
                 }
             }
             section {
-                h2 { "Zu prüfen" }
-                if state.review.isEmpty { p(.class("muted")) { "Nichts zu prüfen." } }
+                h2 { loc("Zu prüfen", "To review") }
+                if state.review.isEmpty { p(.class("muted")) { loc("Nichts zu prüfen.", "Nothing to review.") } }
                 div(.class("card-list")) {
                     for item in state.review { MappingReviewItem(item: item) }
                 }
             }
             section {
-                h2 { "Nicht zugeordnet" }
-                if state.unmatched.isEmpty { p(.class("muted")) { "Alle Zeilen sind zugeordnet." } }
+                h2 { loc("Nicht zugeordnet", "Not matched") }
+                if state.unmatched.isEmpty { p(.class("muted")) { loc("Alle Zeilen sind zugeordnet.", "All rows are matched.") } }
                 div(.class("card-list")) {
                     for item in state.unmatched { UnmatchedRowItem(item: item) }
                 }
                 if state.unmatchedTotal > state.unmatched.count {
-                    p(.class("muted")) { "… und \(state.unmatchedTotal - state.unmatched.count) weitere" }
+                    p(.class("muted")) { loc("… und \(state.unmatchedTotal - state.unmatched.count) weitere",
+                                             "… and \(state.unmatchedTotal - state.unmatched.count) more") }
                 }
             }
             section {
-                h2 { "Zuordnungen" }
-                nav(.class("filter-bar"), .custom(name: "aria-label", value: "Zuordnungen filtern")) {
+                h2 { loc("Zuordnungen", "Matches") }
+                nav(.class("filter-bar"), .custom(name: "aria-label", value: loc("Zuordnungen filtern", "Filter matches"))) {
                     for (key, label) in filters {
                         a(.href("/import?status=\(key)")) { label }
                             .attributes(.class("active"), .custom(name: "aria-current", value: "page"), when: key == state.mappingFilter)

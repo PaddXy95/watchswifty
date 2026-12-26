@@ -55,7 +55,8 @@ struct ImportService {
         }
         // Counts only: which titles someone watched does not belong in the server log.
         let username = await User.logName(id: userID, on: db)
-        db.logger.info("Netflix-Import von \(username): \(countLabel(summary.total, "Zeile", "Zeilen")), \(summary.new) neu, \(summary.known) bekannt, \(summary.skipped) übersprungen")
+        db.logger.info(.loc("Netflix-Import von \(username): \(countLabel(summary.total, "Zeile", "Zeilen")), \(summary.new) neu, \(summary.known) bekannt, \(summary.skipped) übersprungen",
+                           "Netflix import by \(username): \(countLabel(summary.total, "row", "rows")), \(summary.new) new, \(summary.known) known, \(summary.skipped) skipped"))
         return summary
     }
 }

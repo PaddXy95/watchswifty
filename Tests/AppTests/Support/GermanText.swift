@@ -25,7 +25,16 @@ func germanWords(in text: String) -> [String] {
     }
 }
 
-/// Finds string literals with German text outside `loc(…)` in Swift source; comments are skipped.
+/// What a reader of the page meets: the text without tags, plus the attributes that are shown or read out.
+/// - Parameter html: A page or fragment.
+/// - Returns: The texts, separated by spaces.
+func readableText(of html: String) -> String {
+    let attributes = html.matches(of: /\s(?:title|placeholder|aria-label|alt|value|hx-confirm|label|content)="([^"]*)"/).map { String($0.1) }
+    let text = html.replacing(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/, with: " ").replacing(/<[^>]*>/, with: " ")
+    return ([text] + attributes).joined(separator: " ")
+}
+
+/// Finds string literals with German text outside `loc(…)` and `.loc(…)` in Swift source; comments are skipped.
 ///
 /// A small scanner instead of a regular expression: it knows line and nested block comments, raw and multi-line literals
 /// and interpolations (scanned as code of their own, so a nested literal is found too).
@@ -65,7 +74,7 @@ struct LiteralScanner {
                 i += 2
             } else if c == "\"" || (c == "#" && isRawLiteral) {
                 scanLiteral(inLoc: inLoc)
-            } else if starts(with: "loc("), i == 0 || !(chars[i - 1].isLetter || chars[i - 1].isNumber || "_.".contains(chars[i - 1])) {
+            } else if starts(with: "loc("), i == 0 || !(chars[i - 1].isLetter || chars[i - 1].isNumber || chars[i - 1] == "_") {
                 i += 4
                 scanCode(inLoc: true, untilParenthesis: true)
             } else {

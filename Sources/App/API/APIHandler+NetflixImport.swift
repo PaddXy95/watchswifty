@@ -26,7 +26,7 @@ extension APIHandler {
             await request.application.matchingWorker.kick()
             return .ok(.init(body: .json(.init(new: summary.new, known: summary.known, skipped: summary.skipped))))
         } catch let error as NetflixCSVError {
-            throw APIError.validation(error.germanMessage)
+            throw APIError.validation(error.message)
         }
     }
 

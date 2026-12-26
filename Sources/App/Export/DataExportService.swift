@@ -52,7 +52,7 @@ struct DataExportService {
             )
         }
         let username = await User.logName(id: userID, on: db)
-        db.logger.info("Datenexport von \(username): \(exported.count) Titel")
+        db.logger.info(.loc("Datenexport von \(username): \(exported.count) Titel", "Data export by \(username): \(countLabel(exported.count, "title", "titles"))"))
         return ExportFile(exportedOn: today, titles: exported)
     }
 

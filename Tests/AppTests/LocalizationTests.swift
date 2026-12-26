@@ -23,7 +23,14 @@ struct LocalizationTests {
         // Chosen by language as whole lists.
         "Config/LocalFormats.swift": ["Januar", "Februar", "März", "Mai", "Juni", "Juli", "Oktober", "Dezember",
                                       "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"],
-        "Web/Pages/StatsPage.swift": ["bewertung"],   // element ID
+        // How Netflix writes seasons and episodes; matched on every server.
+        "Import/EpisodeMatcher.swift": ["Teil 1 und 2"],
+        "Import/NetflixTitleParser.swift": ["Staffel", "Teil", "Kapitel", "Ausgabe", "Buch", "Miniserie", "Limitierte Serie", " – Staffel "],
+        "Import/TitleNormalizer.swift": ["ß"],
+        // CSS classes, element IDs and table names.
+        "Import/FilmListMigrations.swift": ["film_list_entries"],
+        "Web/Pages/StandardImportPage.swift": ["film-imported", "film-status", "card film-entry", "film-entry-body", "closest .film-entry"],
+        "Web/Pages/StatsPage.swift": ["bewertung"],
     ]
 
     /// Files whose texts are not translated yet.
@@ -73,18 +80,6 @@ struct LocalizationTests {
         "Config/AppConfig.swift",
         "Config/AppVersion.swift",
         "Config/DataDirectory.swift",
-        "Export/DataExportService.swift",
-        "Import/EpisodeMatcher.swift",
-        "Import/FilmListMigrations.swift",
-        "Import/ImportController.swift",
-        "Import/ImportEntry.swift",
-        "Import/ImportService.swift",
-        "Import/ImportStateService.swift",
-        "Import/MatchingWorker.swift",
-        "Import/NetflixTitleParser.swift",
-        "Import/StandardImportController.swift",
-        "Import/StandardImporter.swift",
-        "Import/TitleNormalizer.swift",
         "Mail/EmailAddress.swift",
         "Mail/MailSender.swift",
         "Mail/MailSettings.swift",
@@ -97,19 +92,16 @@ struct LocalizationTests {
         "Notify/NotificationTexts.swift",
         "Notify/WebhookSender.swift",
         "Web/AssetVersion.swift",
-        "Web/Components/ImportComponents.swift",
         "Web/Components/LibraryRefreshStatus.swift",
         "Web/Components/StreamingProviders.swift",
         "Web/Pages/AccountPage.swift",
         "Web/Pages/AdminUsersPage.swift",
         "Web/Pages/AuthorizePage.swift",
         "Web/Pages/ForgotPasswordPage.swift",
-        "Web/Pages/ImportPage.swift",
         "Web/Pages/LinkConfirmPage.swift",
         "Web/Pages/LoginPage.swift",
         "Web/Pages/NewAccountPage.swift",
         "Web/Pages/ResetPasswordPage.swift",
-        "Web/Pages/StandardImportPage.swift",
         "Web/Pages/SystemPage.swift",
         "configure.swift",
     ]
@@ -258,6 +250,38 @@ struct LocalizationTests {
         }
     }
 
+    // MARK: Imports
+
+    /// Uploads `text` as the file `name` to `path` and returns the page.
+    func upload(_ app: Application, _ path: String, _ text: String, name: String, _ headers: HTTPHeaders,
+                status: HTTPStatus = .ok) async throws -> String {
+        struct Form: Content { var file: File }
+        var body = ""
+        try await app.testing().test(.POST, path, headers: headers, beforeRequest: { req in
+            try req.content.encode(Form(file: File(data: ByteBuffer(string: text), filename: name)), as: .formData)
+        }, afterResponse: { res async in
+            #expect(res.status == status)
+            body = res.body.string
+        })
+        return body
+    }
+
+    @Test func importPagesInEnglish() async throws {
+        try await withEnglishUser { app, _, headers in
+            let netflix = try await upload(app, "/import", "a,b\n1,2\n", name: "x.csv", headers, status: .unprocessableEntity)
+            #expect(netflix.contains("This is not a Netflix viewing history"))
+            #expect(netflix.contains("NetflixViewingHistory.csv"))
+            #expect(netflix.contains("Download all"))
+            #expect(germanWords(in: readableText(of: netflix)).isEmpty, "\(germanWords(in: readableText(of: netflix)))")
+
+            #expect(try await page(app, "/import/standard", headers).contains("Download sample file"))
+            let standard = try await upload(app, "/import/standard", "type,title\nmovie,Matrix\nnonsense,X\n", name: "x.csv", headers)
+            #expect(standard.contains("1 title added"))
+            #expect(standard.contains("1 row skipped"))
+            #expect(germanWords(in: readableText(of: standard)).isEmpty, "\(germanWords(in: readableText(of: standard)))")
+        }
+    }
+
     // MARK: Source scan
 
     @Test func scannerFindsGermanLiterals() {
@@ -265,6 +289,8 @@ struct LocalizationTests {
         #expect(germanLiterals(in: #"p { loc("Konto", "Account") }"#) == [])
         #expect(germanLiterals(in: "/// „Konto“\n/* Konto \"Suche\" */ let a = 1") == [])
         #expect(germanLiterals(in: #""abc" // "Konto""#) == [])
+        #expect(germanLiterals(in: #"logger.info(.loc("Konto", "Account"))"#) == [])
+        #expect(germanLiterals(in: #"logger.info(.info("Konto"), bloc("Suche"))"#) == ["Konto", "Suche"])
         #expect(germanLiterals(in: #"loc("\(n) \(n == 1 ? "Folge" : "Folgen")", "x")"#) == [])
         #expect(germanLiterals(in: #""\(n) \(n == 1 ? "Folge" : "Folgen")""#) == ["Folge", "Folgen"])
         #expect(germanLiterals(in: "let a = \"\"\"\n    Hallo \"du\",\n    dein Konto\n    \"\"\"").count == 1)

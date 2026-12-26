@@ -1,5 +1,6 @@
 import Foundation
 import NIOConcurrencyHelpers
+import Vapor
 
 /// The language of everything a user or admin reads: UI, mails, API messages, log and commands. One per server, chosen by
 /// `TMDB_LANGUAGE`, so texts and TMDB data always match.
@@ -43,4 +44,15 @@ enum AppLanguage: String, Sendable {
 /// - Returns: One of the two.
 func loc(_ german: @autoclosure () -> String, _ english: @autoclosure () -> String) -> String {
     AppLanguage.current == .german ? german() : english()
+}
+
+extension Logger.Message {
+    /// `loc` for log lines: `logger.info(.loc("…", "…"))`.
+    /// - Parameters:
+    ///   - german: The German text.
+    ///   - english: The English text.
+    /// - Returns: The message in the server's language.
+    static func loc(_ german: @autoclosure () -> String, _ english: @autoclosure () -> String) -> Logger.Message {
+        Logger.Message(stringLiteral: App.loc(german(), english()))
+    }
 }

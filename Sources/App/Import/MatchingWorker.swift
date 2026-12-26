@@ -65,7 +65,7 @@ actor MatchingWorker {
 
     /// The last matching problem recorded for a user, shown on the import page.
     /// - Parameter userID: The user.
-    /// - Returns: The German error message, or nil after a clean run.
+    /// - Returns: The Localized error message, or nil after a clean run.
     func lastError(for userID: UUID) -> String? { errors[userID] }
 
     /// Runs `body` (actor-isolated) while holding the shared import lock.
@@ -105,11 +105,12 @@ actor MatchingWorker {
                 let result = try await processAll()
                 // A start without pending rows (every boot) is not worth a line.
                 if result != MatchingRunResult() {
-                    logger.info("Zuordnung: \(result.matched) zugeordnet, \(result.unmatched) nicht zugeordnet, \(result.awaitingReview) zu prüfen")
+                    logger.info(.loc("Zuordnung: \(result.matched) zugeordnet, \(result.unmatched) nicht zugeordnet, \(result.awaitingReview) zu prüfen",
+                                    "Matching: \(result.matched) matched, \(result.unmatched) not matched, \(result.awaitingReview) to review"))
                 }
             } catch {
                 logger.error("Matching failed: \(error)")
-                await recordForPendingUsers("Zuordnung fehlgeschlagen: \(error)")
+                await recordForPendingUsers(loc("Zuordnung fehlgeschlagen: \(error)", "Matching failed: \(error)"))
             }
         } while rerunRequested
         isRunning = false
@@ -134,7 +135,7 @@ actor MatchingWorker {
     }
 
     /// Records a run-wide failure for every user who still has pending rows, so they see it and get a retry.
-    /// - Parameter message: The German error message.
+    /// - Parameter message: The Localized error message.
     private func recordForPendingUsers(_ message: String) async {
         guard let users = try? await NetflixRow.query(on: db).filter(\.$status == RowStatus.pending.rawValue).all().map(\.$user.id) else { return }
         for user in Set(users) {
@@ -262,10 +263,10 @@ actor MatchingWorker {
                     changed = true
                 }
             } catch let error as TMDBError {
-                fail(userID, "TMDB nicht erreichbar: \(error)")
+                fail(userID, loc("TMDB nicht erreichbar: \(error)", "Cannot reach TMDB: \(error)"))
                 logger.warning("Matching for one user stopped, TMDB error: \(error)")
             } catch {
-                fail(userID, "Zuordnung fehlgeschlagen: \(error)")
+                fail(userID, loc("Zuordnung fehlgeschlagen: \(error)", "Matching failed: \(error)"))
                 logger.error("Matching for one user failed: \(error)")
             }
         }
@@ -275,7 +276,7 @@ actor MatchingWorker {
     /// Marks a user as failed for this run (skipped from now on, retried later) and records the message.
     /// - Parameters:
     ///   - userID: The user.
-    ///   - message: The German error message shown on the import page.
+    ///   - message: The Localized error message shown on the import page.
     private func fail(_ userID: UUID, _ message: String) {
         failedThisRun.insert(userID)
         errors[userID] = message
@@ -426,7 +427,8 @@ actor MatchingWorker {
             } catch {
                 refreshFailed.insert(ownerTitle)
                 keepPending = true
-                fail(mapping.$user.id, error is TMDBError ? "TMDB nicht erreichbar: \(error)" : "Zuordnung fehlgeschlagen: \(error)")
+                fail(mapping.$user.id, error is TMDBError ? loc("TMDB nicht erreichbar: \(error)",
+                                                                "Cannot reach TMDB: \(error)") : loc("Zuordnung fehlgeschlagen: \(error)", "Matching failed: \(error)"))
             }
         }
 

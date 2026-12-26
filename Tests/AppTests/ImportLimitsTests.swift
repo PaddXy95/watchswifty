@@ -58,7 +58,7 @@ struct ImportLimitsTests {
     }
 
     @Test func rowCapMessageIsGerman() {
-        #expect(NetflixCSVError.tooManyRows(limit: 200_000).germanMessage
+        #expect(NetflixCSVError.tooManyRows(limit: 200_000).message
             == "Pro Konto werden höchstens 200.000 Netflix-Zeilen gespeichert – dieser Import würde die Grenze überschreiten.")
     }
 }
