@@ -54,8 +54,8 @@ struct PageLayout<Content: HTML>: HTMLDocument {
 
     /// Document title: the page title plus „ · WatchSwifty“.
     var title: String { "\(pageTitle) · WatchSwifty" }
-    /// The UI is German.
-    var lang: String { "de" }
+    /// The server's language.
+    var lang: String { AppLanguage.current.rawValue }
     /// The login page (no navigation) is laid out centered.
     var bodyAttributes: [HTMLAttribute<HTMLTag.body>] {
         // Every htmx request (incl. boosted links) shows the loading bar.
@@ -66,7 +66,7 @@ struct PageLayout<Content: HTML>: HTMLDocument {
     /// the stylesheet and htmx script with their content fingerprints (`AssetVersion`).
     var head: some HTML {
         meta(.name(.viewport), .content("width=device-width, initial-scale=1"))
-        // Error responses are swapped too: they carry German messages (usually retargeted to #flash).
+        // Error responses are swapped too: they carry messages for the user (usually retargeted to #flash).
         meta(.name("htmx-config"), .content(#"{"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"[45]..","swap":true,"error":true}]}"#))
         meta(.name("theme-color"), .content("#0f1218"))
         // App icon: "WS" with a swift taking off (the 16 px favicon drops the bird).
@@ -99,15 +99,15 @@ struct SiteNav: HTML {
     /// User and current page.
     let context: NavContext
 
-    /// Menu entries as (item, German label, path); „Admin“ (linking to `/admin/system`) only for admins.
+    /// Menu entries as (item, label, path); „Admin“ (linking to `/admin/system`) only for admins.
     private var items: [(NavItem, String, String)] {
         var items: [(NavItem, String, String)] = [
-            (.continueWatching, "Weiterschauen", "/"),
-            (.watchLater, "Später ansehen", "/watch-later"),
-            (.library, "Bibliothek", "/library"),
-            (.stats, "Statistik", "/stats"),
-            (.search, "Suche", "/search"),
-            (.account, "Konto", "/account"),
+            (.continueWatching, loc("Weiterschauen", "Continue watching"), "/"),
+            (.watchLater, loc("Später ansehen", "Watch later"), "/watch-later"),
+            (.library, loc("Bibliothek", "Library"), "/library"),
+            (.stats, loc("Statistik", "Statistics"), "/stats"),
+            (.search, loc("Suche", "Search"), "/search"),
+            (.account, loc("Konto", "Account"), "/account"),
         ]
         if context.isAdmin {
             items.append((.admin, "Admin", "/admin/system"))
@@ -122,8 +122,8 @@ struct SiteNav: HTML {
                 "WatchSwifty"
             }
             // Burger menu on phones: a CSS-only checkbox toggle (no JavaScript).
-            input(.type(.checkbox), .id("nav-toggle"), .class("nav-toggle"), .custom(name: "aria-label", value: "Menü öffnen"))
-            label(.class("nav-toggle-label"), .for("nav-toggle"), .custom(name: "aria-label", value: "Menü")) { "☰" }
+            input(.type(.checkbox), .id("nav-toggle"), .class("nav-toggle"), .custom(name: "aria-label", value: loc("Menü öffnen", "Open menu")))
+            label(.class("nav-toggle-label"), .for("nav-toggle"), .custom(name: "aria-label", value: loc("Menü", "Menu"))) { "☰" }
             // Boosted: menu clicks load via htmx, so the loading bar shows.
             nav(.class("site-nav"), .hx.boost(true)) {
                 for (item, label, href) in items {
@@ -133,7 +133,7 @@ struct SiteNav: HTML {
             }
             form(.class("logout"), .method(.post), .action("/logout")) {
                 span(.class("username")) { context.username }
-                button(.type(.submit), .class("link-button")) { "Abmelden" }
+                button(.type(.submit), .class("link-button")) { loc("Abmelden", "Sign out") }
             }
         }
     }

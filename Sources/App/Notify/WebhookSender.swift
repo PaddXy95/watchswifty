@@ -11,21 +11,35 @@ struct NotificationMessage: Sendable, Equatable {
     var body: String
 }
 
-/// A failed webhook call, with a German message (never contains the key).
+/// A failed webhook call, with a localized message (never contains the key).
 struct WebhookError: Error, Equatable, Sendable {
-    /// The German reason shown to the user.
+    /// The localized reason shown to the user.
     let message: String
+    /// What went wrong, for decisions; the text is only for people.
+    let code: Code
+
+    /// The cases callers tell apart.
+    enum Code: Sendable { case notConfigured, timeout, failed }
+
+    /// - Parameters:
+    ///   - message: The localized text.
+    ///   - code: The case; `.failed` unless a caller has to tell it apart.
+    init(message: String, code: Code = .failed) {
+        self.message = message
+        self.code = code
+    }
 
     /// No webhook address or key is set up.
-    static let notConfigured = WebhookError(message: "Der Webhook ist nicht eingerichtet.")
+    static var notConfigured: WebhookError { WebhookError(message: loc("Der Webhook ist nicht eingerichtet.", "The webhook is not set up."), code: .notConfigured) }
     /// The webhook did not answer within the deadline.
-    static let timeout = WebhookError(message: "Der Webhook hat nicht rechtzeitig geantwortet.")
+    static var timeout: WebhookError { WebhookError(message: loc("Der Webhook hat nicht rechtzeitig geantwortet.",
+                                                                 "The webhook did not answer in time."), code: .timeout) }
 
     /// The webhook could not be reached.
     /// - Parameter detail: The underlying error's description.
     /// - Returns: The error.
     static func connect(_ detail: String) -> WebhookError {
-        WebhookError(message: "Webhook nicht erreichbar (\(detail)).")
+        WebhookError(message: loc("Webhook nicht erreichbar (\(detail)).", "Cannot reach the webhook (\(detail))."))
     }
 
     /// KNot's answers (see its docs/usage.md) in words; redirects are errors because the client never follows them.
@@ -33,13 +47,15 @@ struct WebhookError: Error, Equatable, Sendable {
     /// - Returns: The error with a message explaining that status.
     static func status(_ code: Int) -> WebhookError {
         let message = switch code {
-        case 400: "KNot hat die Nachricht abgelehnt (400)."
-        case 401: "KNot kennt den Webhook-Schlüssel nicht (401) – Schlüssel unter Konto prüfen."
-        case 413: "Die Nachricht ist für KNot zu groß (413)."
-        case 429: "Zu viele Nachrichten an dieses KNot-Ziel (429) – später erneut versuchen."
-        case 502: "KNot konnte die Mail nicht zustellen (502) – Log von KNot prüfen."
-        case 300..<400: "Der Webhook leitet weiter (\(code)) – bitte die Adresse unter Admin → System prüfen."
-        default: "Der Webhook hat mit Status \(code) geantwortet."
+        case 400: loc("KNot hat die Nachricht abgelehnt (400).", "KNot rejected the message (400).")
+        case 401: loc("KNot kennt den Webhook-Schlüssel nicht (401) – Schlüssel unter Konto prüfen.",
+                      "KNot does not know the webhook key (401) – check the key under Account.")
+        case 413: loc("Die Nachricht ist für KNot zu groß (413).", "The message is too large for KNot (413).")
+        case 429: loc("Zu viele Nachrichten an dieses KNot-Ziel (429) – später erneut versuchen.", "Too many messages to this KNot target (429) – try again later.")
+        case 502: loc("KNot konnte die Mail nicht zustellen (502) – Log von KNot prüfen.", "KNot could not deliver the mail (502) – check the KNot log.")
+        case 300..<400: loc("Der Webhook leitet weiter (\(code)) – bitte die Adresse unter Admin → System prüfen.",
+                            "The webhook redirects (\(code)) – please check the address under Admin → System.")
+        default: loc("Der Webhook hat mit Status \(code) geantwortet.", "The webhook answered with status \(code).")
         }
         return WebhookError(message: message)
     }

@@ -31,6 +31,10 @@ jobs:
           restore-keys: spm-${{ runner.os }}-
       - name: Test
         run: swift test
+        env:
+          # Without a limit all tests start at once; on the small runner some then wait longer than their time limits
+          # (for example 10 s for a database connection) and fail.
+          SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: 8
 
   image:
     if: github.event_name != 'pull_request'

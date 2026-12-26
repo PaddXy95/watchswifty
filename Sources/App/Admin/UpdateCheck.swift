@@ -19,14 +19,15 @@ enum ReleaseCheckError: Error, Equatable {
     /// Any other unexpected HTTP status code.
     case http(UInt)
 
-    /// German error text shown on the system page and stored in `AppSettings.checkError`.
+    /// localized error text shown on the system page and stored in `AppSettings.checkError`.
     var message: String {
         switch self {
-        case .notFound: "Kein Release gefunden – ist das Repository öffentlich und gibt es schon ein Release?"
-        case .rateLimited: "GitHub-Anfragelimit erreicht – bitte später erneut prüfen."
-        case .network: "GitHub nicht erreichbar."
-        case .invalidResponse: "Unerwartete Antwort von GitHub."
-        case .http(let code): "Unerwartete Antwort von GitHub (HTTP \(code))."
+        case .notFound: loc("Kein Release gefunden – ist das Repository öffentlich und gibt es schon ein Release?",
+                            "No release found – is the repository public and does it have a release yet?")
+        case .rateLimited: loc("GitHub-Anfragelimit erreicht – bitte später erneut prüfen.", "GitHub rate limit reached – please check again later.")
+        case .network: loc("GitHub nicht erreichbar.", "Cannot reach GitHub.")
+        case .invalidResponse: loc("Unerwartete Antwort von GitHub.", "Unexpected answer from GitHub.")
+        case .http(let code): loc("Unerwartete Antwort von GitHub (HTTP \(code)).", "Unexpected answer from GitHub (HTTP \(code)).")
         }
     }
 }
@@ -123,7 +124,7 @@ final class AppSettings: Model, @unchecked Sendable {
     @OptionalField(key: "latest_version") var latestVersion: String?
     /// GitHub page of the newest release found so far.
     @OptionalField(key: "latest_url") var latestURL: String?
-    /// German error message of the last failed check; nil after a successful one.
+    /// localized error message of the last failed check; nil after a successful one.
     @OptionalField(key: "check_error") var checkError: String?
     /// Mail settings (`MailSettings` as JSON, sealed with the server key); nil = mail not set up.
     @OptionalField(key: "mail_config") var mailConfig: String?
@@ -303,7 +304,7 @@ struct UpdateCheckLifecycle: LifecycleHandler {
     /// Storage key for the background check task, so shutdown can cancel it.
     private struct TaskKey: StorageKey { typealias Value = Task<Void, Never> }
 
-    /// Starts the background task that calls `UpdateService.checkIfDue` every hour and logs a newer version.
+    /// Starts the background task that calls `UpdateService.checkIfDue` every hour and logs its result.
     /// - Parameter application: The booted application.
     func didBootAsync(_ application: Application) async throws {
         let updates = application.updates
@@ -312,11 +313,17 @@ struct UpdateCheckLifecycle: LifecycleHandler {
             try? await Task.sleep(for: .seconds(30))
             while !Task.isCancelled {
                 do {
-                    if try await updates.checkIfDue(), let newer = updates.status.newerVersion {
-                        logger.notice("Neue WatchSwifty-Version verfügbar: v\(newer)")
+                    if try await updates.checkIfDue() {
+                        if let newer = updates.status.newerVersion {
+                            logger.notice(.loc("Neue WatchSwifty-Version verfügbar: v\(newer)", "New WatchSwifty version available: v\(newer)"))
+                        } else if let error = try await updates.settings().checkError {
+                            logger.warning(.loc("Update-Prüfung fehlgeschlagen: \(error)", "Update check failed: \(error)"))
+                        } else {
+                            logger.info(.loc("Update-Prüfung: keine neuere Version", "Update check: no newer version"))
+                        }
                     }
                 } catch {
-                    logger.warning("Update-Prüfung fehlgeschlagen: \(error)")
+                    logger.warning(.loc("Update-Prüfung fehlgeschlagen: \(error)", "Update check failed: \(error)"))
                 }
                 try? await Task.sleep(for: .seconds(3600))
             }

@@ -16,7 +16,7 @@ struct NetflixCSVResult: Sendable, Equatable {
     let skippedBlank: Int
 }
 
-/// Why a Netflix upload was rejected; `germanMessage` gives the text shown to the user.
+/// Why a Netflix upload was rejected; `message` gives the text shown to the user.
 enum NetflixCSVError: Error, Equatable {
     /// The header is not `Title,Date`.
     case notNetflixHistory

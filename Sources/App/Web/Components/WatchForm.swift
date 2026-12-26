@@ -23,7 +23,7 @@ struct WatchForm: HTML {
     var body: some HTML {
         form(.class("watch-form"), .hx.post(action), .hx.target(target), .hx.swap(.outerHTML)) {
             label {
-                "Datum"
+                loc("Datum", "Date")
                 input(.type(.date), .name("day"), .value(today), .max(today), .required)
             }
             ServiceSelect(selected: defaultService)
@@ -36,7 +36,8 @@ struct WatchForm: HTML {
             button(.type(.submit), .class("primary")) { submitLabel }
             if let upToAction {
                 // Inside the form, so htmx sends its service along (the date is ignored: „bis hier“ is undated).
-                button(.type(.button), .class("up-to"), .hx.post(upToAction), .hx.target("#seasons"), .hx.swap(.outerHTMLGuarded)) { "bis hier gesehen" }
+                button(.type(.button), .class("up-to"), .hx.post(upToAction), .hx.target("#seasons"), .hx.swap(.outerHTMLGuarded)) { loc("bis hier gesehen",
+                    "watched up to here") }
             }
         }
     }
@@ -61,9 +62,9 @@ struct ServiceSelect: HTML {
 
     var body: some HTML {
         label(.class("service-select")) {
-            "Dienst"
+            loc("Dienst", "Service")
             select(.name("service")) {
-                option(.value("")) { "unbekannt" }.attributes(.selected, when: selected == nil)
+                option(.value("")) { loc("unbekannt", "unknown") }.attributes(.selected, when: selected == nil)
                 for service in StreamingService.allCases {
                     option(.value(service.rawValue)) { service.label }.attributes(.selected, when: service == selected)
                 }
@@ -114,11 +115,13 @@ struct SeriesWatchForm: HTML {
 
     var body: some HTML {
         form(.class("series-action"), .id(Self.id), .hx.post("/tv/\(tmdbID)/watch-all"),
-             .hx.confirm(rewatch ? "Alle erschienenen Folgen noch einmal als gesehen markieren?" : "Alle erschienenen Folgen als gesehen markieren?"),
+             .hx.confirm(rewatch ? loc("Alle erschienenen Folgen noch einmal als gesehen markieren?",
+                                       "Mark all aired episodes as watched again?") : loc("Alle erschienenen Folgen als gesehen markieren?",
+                                           "Mark all aired episodes as watched?")),
              .hx.target("#seasons"), .hx.swap(.outerHTMLGuarded)) {
             ServiceSelect(selected: defaultService, id: ServiceSelect.seriesID())
             if rewatch { input(.type(.hidden), .name("rewatch"), .value("true")) }
-            button(.type(.submit)) { rewatch ? "Gesamte Serie erneut gesehen" : "Gesamte Serie gesehen" }
+            button(.type(.submit)) { rewatch ? loc("Gesamte Serie erneut gesehen", "Watched whole series again") : loc("Gesamte Serie gesehen", "Watched whole series") }
         }
         .attributes(.custom(name: "hx-swap-oob", value: "true"), when: outOfBand)
     }

@@ -100,6 +100,19 @@ struct MatchingHelpersTests {
         #expect(matchEpisodes(title: "Das, was du zurücklässt – Teil 1 und 2", season: 7, in: pool) == ids(pool, ["7x2", "7x3"]))
     }
 
+    @Test func matchesEnglishNumbers() {
+        let one = candidates([1: ["Pilot", "Two", "Three", "Four"]])
+        #expect(matchEpisodes(title: "Episode 4", season: 1, in: one) == ids(one, ["1x4"]))
+        let two = candidates([1: ["Pilot", "Two", "Three", "Four"], 2: ["Five", "Six", "Seven", "Eight"]])
+        #expect(matchEpisodes(title: "Episode 4", season: nil, in: two).isEmpty)
+    }
+
+    @Test(arguments: [("The End: Part 1 and 2", "The End"), ("The End: Part 1 & 2", "The End"), ("Das Ende – Teil 1 und 2", "Das Ende")])
+    func matchesEnglishDoubleEpisodes(title: String, name: String) {
+        let pool = candidates([1: ["Pilot", "\(name) (1)", "\(name) (2)"]])
+        #expect(matchEpisodes(title: title, season: 1, in: pool) == ids(pool, ["1x2", "1x3"]))
+    }
+
     @Test func fuzzyTypo() {
         let pool = candidates([4: ["Allein in der Wildnis", "Die goldene Feder"]])
         #expect(matchEpisodes(title: "Allein in der Wildniss", season: 4, in: pool) == ids(pool, ["4x1"]))

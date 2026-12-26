@@ -22,10 +22,10 @@ struct HiddenToggle: HTML {
         switch context {
         case .page:
             button(.id("hidden-toggle"), .hx.post("/tv/\(tmdbID)/hidden"), .hx.vals(#"{"hidden":"\#(!hidden)"}"#),
-                   .hx.swap(.outerHTML)) { hidden ? "Einblenden" : "Ausblenden" }
+                   .hx.swap(.outerHTML)) { hidden ? loc("Einblenden", "Show") : loc("Ausblenden", "Hide") }
         case .card:
             button(.hx.post("/tv/\(tmdbID)/hidden"), .hx.vals(#"{"hidden":"true","context":"card"}"#),
-                   .hx.target("closest .card"), .hx.swap(.outerHTML)) { "Ausblenden" }
+                   .hx.target("closest .card"), .hx.swap(.outerHTML)) { loc("Ausblenden", "Hide") }
         }
     }
 }

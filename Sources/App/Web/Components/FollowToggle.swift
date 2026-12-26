@@ -15,7 +15,7 @@ struct FollowToggle: HTML {
         button(.id("follow-toggle"), .class(followed ? "follow-toggle active" : "follow-toggle"),
                .hx.post("/tv/\(tmdbID)/follow"), .hx.vals(#"{"followed":"\#(!followed)"}"#), .hx.swap(.outerHTML),
                .custom(name: "aria-pressed", value: followed ? "true" : "false")) {
-            followed ? "🔕 Nicht mehr beobachten" : "🔔 Beobachten"
+            followed ? loc("🔕 Nicht mehr beobachten", "🔕 Unfollow") : loc("🔔 Beobachten", "🔔 Follow")
         }
     }
 }

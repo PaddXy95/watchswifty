@@ -5,9 +5,12 @@ import Vapor
 /// Konto → Benachrichtigungen (and `/v1/me/notifications`): toggles, preferred channel, KNot key.
 struct NotificationPrefsService {
     /// Validation message for a channel that is not set up for the user.
-    static let channelMessage = "Dieser Versandweg ist für dein Konto nicht eingerichtet."
+    static var channelMessage: String { loc("Dieser Versandweg ist für dein Konto nicht eingerichtet.", "This channel is not set up for your account.") }
     /// Validation message for an invalid KNot key.
-    static let keyMessage = "Der Schlüssel muss mindestens 16 Zeichen lang sein, ohne Leerzeichen."
+    static var keyMessage: String {
+        loc("Der Schlüssel muss mindestens 16 Zeichen lang sein, ohne Leerzeichen.",
+            "The key must have at least 16 characters, without spaces.")
+    }
 
     /// The database holding the user.
     let db: any Database

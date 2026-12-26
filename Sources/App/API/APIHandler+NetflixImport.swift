@@ -11,11 +11,11 @@ extension APIHandler {
     /// - Returns: `.ok` with the numbers of new rows, already known rows and rows skipped for lacking a usable title.
     /// - Throws: `APIError.unauthorized` / `APIError.tokenExpired` without a valid bearer token,
     ///   `APIError.payloadTooLarge` for a too large file, `APIError.validation` without a file, for a non-UTF-8 file or
-    ///   with the German message of a `NetflixCSVError` (invalid file, too many rows).
+    ///   with the localized message of a `NetflixCSVError` (invalid file, too many rows).
     func uploadNetflix(_ input: Operations.uploadNetflix.Input) async throws -> Operations.uploadNetflix.Output {
         let user = try APIContext.requireUser()
         let request = try APIContext.request()
-        guard case let .multipartForm(form) = input.body else { throw APIError.validation("Keine Datei hochgeladen.") }
+        guard case let .multipartForm(form) = input.body else { throw APIError.validation(loc("Keine Datei hochgeladen.", "No file uploaded.")) }
         let upload = try await uploadedFile(form, limit: 10 * 1024 * 1024) { part in
             if case let .file(file) = part { return (file.payload.body, file.filename) }
             return nil
@@ -26,7 +26,7 @@ extension APIHandler {
             await request.application.matchingWorker.kick()
             return .ok(.init(body: .json(.init(new: summary.new, known: summary.known, skipped: summary.skipped))))
         } catch let error as NetflixCSVError {
-            throw APIError.validation(error.germanMessage)
+            throw APIError.validation(error.message)
         }
     }
 
@@ -72,7 +72,7 @@ extension APIHandler {
     ///   without a body, `APIError.notFound` for a malformed ID, `TrackingError.notFound` for an unknown or another
     ///   user's mapping, `TMDBError` when the title is not available.
     func acceptMapping(_ input: Operations.acceptMapping.Input) async throws -> Operations.acceptMapping.Output {
-        guard case let .json(body) = input.body else { throw APIError.validation("Ungültige Anfrage.") }
+        guard case let .json(body) = input.body else { throw APIError.validation(loc("Ungültige Anfrage.", "Invalid request.")) }
         return .ok(.init(body: .json(try await decideMapping(input.path.id) { request, userID, id in
             try await request.mappings.accept(userID: userID, mappingID: id, kind: body.kind == .movie ? .movie : .tv, tmdbID: body.tmdbId)
         })))
@@ -86,7 +86,7 @@ extension APIHandler {
     ///   without a body, `APIError.notFound` for a malformed ID, `TrackingError.notFound` for an unknown or another
     ///   user's mapping, `TMDBError` when the title is not available.
     func changeMapping(_ input: Operations.changeMapping.Input) async throws -> Operations.changeMapping.Output {
-        guard case let .json(body) = input.body else { throw APIError.validation("Ungültige Anfrage.") }
+        guard case let .json(body) = input.body else { throw APIError.validation(loc("Ungültige Anfrage.", "Invalid request.")) }
         return .ok(.init(body: .json(try await decideMapping(input.path.id) { request, userID, id in
             try await request.mappings.change(userID: userID, mappingID: id, kind: body.kind == .movie ? .movie : .tv, tmdbID: body.tmdbId)
         })))

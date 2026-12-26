@@ -95,7 +95,7 @@ struct EpisodeNoticeService {
                                  airDate: airDate, kinds: kinds))
         }
         return due.sorted {
-            let order = $0.seriesName.localizedCaseInsensitiveCompare($1.seriesName)
+            let order = inNameOrder($0.seriesName, $1.seriesName)
             if order != .orderedSame { return order == .orderedAscending }
             if $0.seriesTMDBID != $1.seriesTMDBID { return $0.seriesTMDBID < $1.seriesTMDBID }
             return ($0.season, $0.number) < ($1.season, $1.number)

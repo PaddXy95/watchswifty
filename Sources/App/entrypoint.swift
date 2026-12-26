@@ -17,9 +17,12 @@ enum Entrypoint {
         var env = try Environment.detect()
         try LoggingSystem.bootstrap(from: &env)
 
+        let environment = ProcessInfo.processInfo.environment
+        // Set before anything can fail, so configuration errors are in the server's language too.
+        AppLanguage.setProcessDefault(AppLanguage(tmdbLanguage: AppConfig.tmdbLanguage(environment)))
         let config: AppConfig
         do {
-            config = try AppConfig.fromEnvironment(ProcessInfo.processInfo.environment)
+            config = try AppConfig.fromEnvironment(environment)
         } catch let error as ConfigError {
             FileHandle.standardError.write(Data("\(error.description)\n".utf8))
             exit(1)
@@ -29,7 +32,7 @@ enum Entrypoint {
         do {
             let limiter = RateLimiter()   // one TMDB budget shared by all users
             let client = app.client
-            let provider = TMDBProvider { token in
+            let provider = TMDBProvider(catalogLanguage: languageSubtag(config.tmdbLanguage)) { token in
                 LiveTMDBClient(client: client, token: token, language: config.tmdbLanguage, limiter: limiter)
             }
             try await configure(app, config: config, tmdbProvider: provider)

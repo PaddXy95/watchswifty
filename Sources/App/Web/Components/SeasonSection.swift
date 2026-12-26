@@ -30,7 +30,7 @@ struct SeasonModel {
     /// Number of episodes with at least one viewing.
     var watchedCount: Int { episodes.filter(\.watched).count }
     /// „Specials“ for season 0, otherwise „Staffel n“ (season n).
-    var title: String { number == 0 ? "Specials" : "Staffel \(number)" }
+    var title: String { number == 0 ? "Specials" : loc("Staffel \(number)", "Season \(number)") }
     /// Every aired episode is watched (and there is one): „Ganze Staffel erneut gesehen“.
     var fullyWatched: Bool { Self.allWatched(episodes) }
 
@@ -56,7 +56,7 @@ struct SeasonModel {
 ///   an empty string without viewings.
 func watchSummary(_ watches: [Watch]) -> String {
     guard let latest = watches.first else { return "" }
-    var parts: [String] = [latest.watchedOn.map(CalendarDay.display) ?? "ohne Datum"]
+    var parts: [String] = [latest.watchedOn.map(CalendarDay.display) ?? loc("ohne Datum", "no date")]
     if let service = latest.streamingService { parts.append(service.label) }
     if watches.count > 1 { parts.append("×\(watches.count)") }
     return parts.joined(separator: " · ")
@@ -79,22 +79,25 @@ struct SeasonSection: HTML {
 
     var body: some HTML {
         details(.id("season-\(season.number)"), .class("season")) {
-            summary { "\(season.title) · \(season.watchedCount)/\(season.episodes.count) gesehen" }
+            summary { loc("\(season.title) · \(season.watchedCount)/\(season.episodes.count) gesehen",
+                          "\(season.title) · \(season.watchedCount)/\(season.episodes.count) watched") }
             if season.number > 0 {
                 form(.class("season-action"), .hx.post("/tv/\(tmdbID)/seasons/\(season.number)/watch"),
                      .hx.target("#season-\(season.number)"), .hx.swap(.outerHTMLGuarded)) {
                     ServiceSelect(selected: defaultService, id: ServiceSelect.seasonID(season.number))
                     if season.fullyWatched { input(.type(.hidden), .name("rewatch"), .value("true")) }
-                    button(.type(.submit)) { season.fullyWatched ? "Ganze Staffel erneut gesehen" : "Ganze Staffel gesehen" }
+                    button(.type(.submit)) { season.fullyWatched ? loc("Ganze Staffel erneut gesehen", "Watched whole season again") : loc("Ganze Staffel gesehen",
+                        "Watched whole season") }
                 }
-                .attributes(.hx.confirm("Alle Folgen der Staffel noch einmal als gesehen markieren?"), when: season.fullyWatched)
+                .attributes(.hx.confirm(loc("Alle Folgen der Staffel noch einmal als gesehen markieren?",
+                                            "Mark all episodes of the season as watched again?")), when: season.fullyWatched)
             }
             for episode in season.episodes {
                 EpisodeRow(tmdbID: tmdbID, model: episode, today: today, defaultService: defaultService,
                            open: season.openEpisode == episode.info.number)
             }
             CommentBox(id: "season-comment-\(season.number)", action: "/tv/\(tmdbID)/seasons/\(season.number)/comment",
-                       caption: "Kommentar zur Staffel", comment: season.comment)
+                       caption: loc("Kommentar zur Staffel", "Comment on the season"), comment: season.comment)
         }
         .attributes(.custom(name: "open", value: ""), when: season.isOpen)
     }
@@ -132,13 +135,13 @@ struct EpisodeRow: HTML {
             // Watched: a green check (removing goes through the list in the details). Aired: one click marks it as
             // watched today. Not aired yet: a dimmed circle.
             if model.watched {
-                span(.class("watched-mark"), .role("img"), .custom(name: "aria-label", value: "gesehen")) { "✓" }
+                span(.class("watched-mark"), .role("img"), .custom(name: "aria-label", value: loc("gesehen", "watched"))) { "✓" }
             } else if model.aired {
                 button(.type(.button), .class("watch-mark"), .hx.post("\(path)/watch"), .hx.target(target), .hx.swap(.outerHTMLGuarded),
-                       .custom(name: "aria-label", value: "\(model.info.code) als gesehen markieren")) {}
+                       .custom(name: "aria-label", value: loc("\(model.info.code) als gesehen markieren", "Mark \(model.info.code) as watched"))) {}
             } else {
                 span(.class("watch-mark unaired"), .role("img"),
-                     .custom(name: "aria-label", value: "\(model.info.code) noch nicht erschienen")) {}
+                     .custom(name: "aria-label", value: loc("\(model.info.code) noch nicht erschienen", "\(model.info.code) not aired yet"))) {}
             }
             // The title opens the details (checkbox stays outside the summary: no control inside a summary).
             if hasDetails {
@@ -152,7 +155,8 @@ struct EpisodeRow: HTML {
                             WatchList(watches: model.watches, deletePrefix: "\(path)/watches", target: target)
                         }
                         if model.aired {
-                            WatchForm(action: "\(path)/watch", target: target, submitLabel: model.watched ? "Erneut gesehen" : "Gesehen",
+                            WatchForm(action: "\(path)/watch", target: target, submitLabel: model.watched ? loc("Erneut gesehen", "Watched again") : loc("Gesehen",
+                                "Watched"),
                                       rewatch: model.watched, today: today, defaultService: defaultService, keepOpen: true,
                                       upToAction: "\(path)/watch-up-to")
                         }
@@ -176,7 +180,7 @@ struct EpisodeRow: HTML {
             if model.watched {
                 watchSummary(model.watches)
             } else if !model.aired {
-                model.info.airDate.map { "erscheint \(CalendarDay.display($0))" } ?? "noch nicht erschienen"
+                model.info.airDate.map { loc("erscheint \(CalendarDay.display($0))", "airs \(CalendarDay.display($0))") } ?? loc("noch nicht erschienen", "not aired yet")
             }
         }
     }

@@ -34,6 +34,13 @@ major version.
 Not stable: the web UI (pages, addresses, texts), log messages, the database schema itself (read or change it only
 through WatchSwifty) and `beta` images.
 
+### Data export
+
+A file from **Export data** (Daten exportieren, see [WatchSwifty export](import.md#watchswifty-export)) can be read by
+the same and every later version. New optional fields may be added without a new format `version`; servers ignore
+fields they do not know. The `version` only rises when older servers would read the file wrongly; they then refuse it
+with a message.
+
 ### App API
 
 The App API under `/api/v1` keeps working for existing apps. Within v1 these changes are allowed:

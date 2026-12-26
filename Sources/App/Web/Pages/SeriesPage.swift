@@ -51,12 +51,13 @@ struct SeriesPage: HTML {
                         FollowToggle(tmdbID: title.tmdbID, followed: followed)
                         HiddenToggle(tmdbID: title.tmdbID, hidden: hidden)
                     }
-                    CommentBox(id: "series-comment", action: "/tv/\(title.tmdbID)/comment", caption: "Kommentar zur Serie", comment: comment)
+                    CommentBox(id: "series-comment", action: "/tv/\(title.tmdbID)/comment", caption: loc("Kommentar zur Serie",
+                        "Comment on the series"), comment: comment)
                 }
             }
             if let availability { AvailabilityBlock(view: availability) }
             if seasons.isEmpty {
-                p(.class("muted")) { "Für diese Serie sind keine Folgen bekannt." }
+                p(.class("muted")) { loc("Für diese Serie sind keine Folgen bekannt.", "No episodes are known for this series.") }
             } else {
                 SeriesWatchForm(tmdbID: title.tmdbID, defaultService: defaultService, rewatch: SeasonModel.seriesFullyWatched(seasons))
             }

@@ -34,7 +34,7 @@ extension APIHandler {
     ///   without a body, errors of `AccountService.changePassword`.
     func changePassword(_ input: Operations.changePassword.Input) async throws -> Operations.changePassword.Output {
         let user = try APIContext.requireUser()
-        guard case let .json(body) = input.body else { throw APIError.validation("Ungültige Anfrage.") }
+        guard case let .json(body) = input.body else { throw APIError.validation(loc("Ungültige Anfrage.", "Invalid request.")) }
         try await APIContext.request().account.changePassword(user: user, current: body.currentPassword, new: body.newPassword)
         return .noContent(.init())
     }
@@ -47,7 +47,7 @@ extension APIHandler {
     func setEmail(_ input: Operations.setEmail.Input) async throws -> Operations.setEmail.Output {
         let user = try APIContext.requireUser()
         let request = try APIContext.request()
-        guard case let .json(body) = input.body else { throw APIError.validation("Ungültige Anfrage.") }
+        guard case let .json(body) = input.body else { throw APIError.validation(loc("Ungültige Anfrage.", "Invalid request.")) }
         try await request.account.setEmail(user: user, email: body.email, currentPassword: body.currentPassword)
         return .ok(.init(body: .json(Self.me(user, request: request))))
     }
@@ -60,7 +60,7 @@ extension APIHandler {
     func setTMDBToken(_ input: Operations.setTMDBToken.Input) async throws -> Operations.setTMDBToken.Output {
         let user = try APIContext.requireUser()
         let request = try APIContext.request()
-        guard case let .json(body) = input.body else { throw APIError.validation("Bitte einen Token eingeben.") }
+        guard case let .json(body) = input.body else { throw APIError.validation(loc("Bitte einen Token eingeben.", "Please enter a token.")) }
         try await request.account.saveTMDBToken(user: user, token: body.token)
         return .ok(.init(body: .json(Self.me(user, request: request))))
     }

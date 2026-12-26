@@ -9,6 +9,8 @@ struct OIDCLoginService {
     let oidc: OIDCConfig
     let passwordLogin: Bool
     let lock: AsyncMutex
+    /// Country new accounts start with (``AppConfig/defaultRegion``).
+    var defaultRegion = "DE"
 
     /// The account linked with this identity (issuer compared without a trailing slash).
     /// - Parameter identity: The verified identity.
@@ -40,6 +42,7 @@ struct OIDCLoginService {
             }
             let isFirst = try await User.query(on: db).count() == 0
             let user = User(username: username, passwordHash: User.noPasswordHash, isAdmin: isFirst)
+            user.watchRegion = defaultRegion
             user.oidcIssuer = identity.issuer
             user.oidcSubject = identity.subject
             if let address = identity.email.flatMap(EmailAddress.normalize) { user.email = try cipher.seal(address) }
@@ -58,7 +61,8 @@ struct OIDCLoginService {
     /// - Throws: `APIError.validation` when the identity belongs to another account or `user` is already linked with
     ///   the configured provider; database errors.
     func link(_ user: User, to identity: OIDCIdentity) async throws {
-        let taken = APIError.validation("Dieses \(oidc.displayName)-Konto ist schon mit einem anderen WatchSwifty-Konto verknüpft.")
+        let taken = APIError.validation(loc("Dieses \(oidc.displayName)-Konto ist schon mit einem anderen WatchSwifty-Konto verknüpft.",
+                                            "This \(oidc.displayName) account is already linked with another WatchSwifty account."))
         try await lock.withLock {
             if let owner = try await account(for: identity) {
                 guard owner.id == user.id else { throw taken }
@@ -94,7 +98,8 @@ struct OIDCLoginService {
                     .compactMap(\.oidcSubject))
                 if let clash = moving.first(where: { $0.oidcSubject.map(targetSubjects.contains) ?? false }) {
                     throw APIError.validation(
-                        "Abbruch: „\(clash.username)“ hätte dieselbe Identität wie ein Konto, das schon mit \(to) verknüpft ist – nichts geändert.")
+                        loc("Abbruch: „\(clash.username)“ hätte dieselbe Identität wie ein Konto, das schon mit \(to) verknüpft ist – nichts geändert.",
+                            "Stopped: “\(clash.username)” would have the same identity as an account that is already linked with \(to) – nothing changed."))
                 }
                 for user in moving {
                     user.oidcIssuer = to
@@ -107,9 +112,9 @@ struct OIDCLoginService {
 
     /// The error for an account that is already linked with the provider.
     /// - Parameter oidc: The provider in effect (for its display name).
-    /// - Returns: An `APIError.validation` with a German message.
+    /// - Returns: An `APIError.validation` with a localized message.
     static func alreadyLinked(_ oidc: OIDCConfig) -> APIError {
-        APIError.validation("Das Konto ist schon mit \(oidc.displayName) verknüpft.")
+        APIError.validation(loc("Das Konto ist schon mit \(oidc.displayName) verknüpft.", "The account is already linked with \(oidc.displayName)."))
     }
 
     /// Linked accounts without password take the provider's address on every sign-in (missing or invalid: unchanged).
@@ -176,7 +181,8 @@ extension Request {
         get throws {
             guard let oidc = application.loginSettings.current.oidc else { throw Abort(.notFound) }
             return OIDCLoginService(db: db, cipher: application.tokenCipher, oidc: oidc,
-                                    passwordLogin: application.loginSettings.current.passwordLogin, lock: application.oidcIdentityLock)
+                                    passwordLogin: application.loginSettings.current.passwordLogin, lock: application.oidcIdentityLock,
+                                    defaultRegion: application.appConfig.defaultRegion)
         }
     }
 }

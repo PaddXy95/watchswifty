@@ -2,7 +2,7 @@ import Foundation
 import NIOConcurrencyHelpers
 import Vapor
 
-/// The countries and the services per country for Konto → Streamingdienste, kept in memory for a day so the account
+/// The countries and the services per country for the account block “Streaming services”, kept in memory for a day so the account
 /// page does not ask TMDB on every view (not stored in the database).
 final class ProviderCatalog: Sendable {
     /// How long the cached lists are reused (one day).
@@ -22,12 +22,17 @@ final class ProviderCatalog: Sendable {
     /// - Parameters:
     ///   - tmdb: The TMDB client used when the cache is empty or older than a day.
     ///   - now: The reference time for the cache age.
-    /// - Returns: TMDB's watch provider countries, sorted by name with German collation.
+    /// - Returns: TMDB's watch provider countries, named and sorted in the server's language.
     /// - Throws: `TMDBError` from the fetch.
     func regions(tmdb: any TMDBClient, now: Date = .now) async throws -> [TMDBRegion] {
         if let cached = state.withLockedValue({ $0.regions }), now.timeIntervalSince(cached.at) < Self.maxAge { return cached.value }
+        // TMDB names them in `TMDB_LANGUAGE`, which may be a language the UI does not have.
         let regions = try await tmdb.providerRegions()
-            .sorted { $0.name.compare($1.name, locale: Locale(identifier: "de_DE")) == .orderedAscending }
+            .map { region in
+                let name = countryName(region.code)
+                return name == region.code ? region : TMDBRegion(code: region.code, name: name)
+            }
+            .sorted { inNameOrder($0.name, $1.name) == .orderedAscending }
         state.withLockedValue { $0.regions = Entry(value: regions, at: now) }
         return regions
     }

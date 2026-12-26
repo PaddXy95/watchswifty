@@ -1044,7 +1044,7 @@ paths:
     get:
       operationId: getWatchLater
       tags: [Watch later]
-      summary: The „Später ansehen“ (watch later) list, newest first, with availability in the user's country
+      summary: The **Watch later** (Später ansehen) list, newest first, with availability in the user's country
       security: [{ bearerAuth: [] }]
       responses:
         "200":
@@ -1209,7 +1209,7 @@ paths:
     get:
       operationId: getStreamingRegions
       tags: [Account]
-      summary: Countries with streaming data (German names)
+      summary: Countries with streaming data (names in the server's language)
       security: [{ bearerAuth: [] }]
       responses:
         "200":
@@ -1220,6 +1220,25 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/StreamingRegion"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /v1/export:
+    get:
+      operationId: exportData
+      tags: [Account]
+      summary: Download the user's own tracking data
+      description: >-
+        A JSON file in its own versioned format (viewings, ratings, comments, lists; no account data or settings), see
+        docs/import.md. It can be uploaded to `POST /v1/imports/standard` of any WatchSwifty server.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: The export file (JSON)
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
         "401":
           $ref: "#/components/responses/Unauthorized"
   /v1/imports/netflix:
@@ -1262,12 +1281,12 @@ paths:
     get:
       operationId: getNetflixImport
       tags: [Netflix import]
-      summary: Import status – progress, **Zu prüfen** (to review), **Nicht zugeordnet** (unmatched), mappings
+      summary: Import status – progress, **To review** (Zu prüfen), **Not matched** (Nicht zugeordnet), mappings
       security: [{ bearerAuth: [] }]
       parameters:
         - name: mappings
           in: query
-          description: Filter for the mapping list (`all` = all except **Zu prüfen** (to review))
+          description: Filter for the mapping list (`all` = all except **To review** (Zu prüfen))
           schema:
             type: string
             enum: [all, auto, confirmed, ignored]
@@ -1300,7 +1319,7 @@ paths:
     post:
       operationId: acceptMapping
       tags: [Netflix import]
-      summary: Accept a suggestion (from **Zu prüfen** (to review))
+      summary: Accept a suggestion (from **To review** (Zu prüfen))
       security: [{ bearerAuth: [] }]
       parameters:
         - name: id
@@ -1517,11 +1536,12 @@ paths:
     post:
       operationId: uploadStandardImport
       tags: [Standard import]
-      summary: Upload a CSV in the WatchSwifty standard format (columns `type` and `title` required, at most 5 MB); replaces the previous list
+      summary: Upload a CSV in the WatchSwifty standard format or a WatchSwifty export; replaces the previous list
       description: >-
-        One row per viewing (`movie`, `episode`) or per series (`series`, rating/comment only). Optional columns:
+        CSV (columns `type` and `title` required, at most 5 MB): one row per viewing (`movie`, `episode`) or per series (`series`, rating/comment only). Optional columns:
         `year`, `tmdb_id`, `imdb_id`, `season`, `episode`, `watched_on`, `service`, `rating` (1–10), `comment`.
-        See docs/import.md.
+        JSON: a file from `GET /v1/export`, at most 20 MB; `skippedRows` then counts skipped entries. The server tells
+        the two apart by their content. See docs/import.md.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -2261,7 +2281,7 @@ components:
           description: Machine-readable error code, e.g. `notFound`, `unauthorized`, `tokenExpired`.
         message:
           type: string
-          description: German message, as shown in the web UI.
+          description: Message in the server's language, as shown in the web UI.
     NextEpisode:
       type: object
       required: [episodeId, season, number, name]
@@ -2283,7 +2303,7 @@ components:
       properties:
         label:
           type: string
-          description: e.g. “Auf Netflix suchen”, “Disney+ öffnen” (German, as in the web UI)
+          description: e.g. “Search on Netflix”, “Open Disney+” (in the server's language, as in the web UI)
         url:
           type: string
     ContinueCard:
@@ -3929,7 +3949,7 @@ components:
           description: The account is linked to the configured OIDC provider.
         passwordLogin:
           type: boolean
-          description: The server allows password login (**Passwort ändern** (change password) only with `hasPassword` and `passwordLogin`).
+          description: The server allows password login (**Change password** (Passwort ändern) only with `hasPassword` and `passwordLogin`).
         tmdbToken:
           $ref: "#/components/schemas/TMDBTokenState"
         email:

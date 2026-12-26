@@ -1,7 +1,7 @@
 import Vapor
 
 /// Encodes the page/fragment; domain errors (TrackingError, TMDBError, Abort) propagate to
-/// `HTMLErrorMiddleware`, which renders them as German flash messages or error pages.
+/// `HTMLErrorMiddleware`, which renders them as localized flash messages or error pages.
 /// - Parameters:
 ///   - req: The current request, used to encode the response.
 ///   - body: Builds the HTML page or fragment to send.

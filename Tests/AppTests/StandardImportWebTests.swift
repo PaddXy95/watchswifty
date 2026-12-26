@@ -34,7 +34,7 @@ struct StandardImportWebTests {
             let headers = try await login(app, "pat")
             try await app.testing().test(.GET, "/import/standard", headers: headers) { res async in
                 #expect(res.status == .ok)
-                #expect(res.body.string.contains("Aus anderen Trackern importieren"))
+                #expect(res.body.string.contains("Aus Datei importieren"))
                 #expect(res.body.string.contains(#"href="/import/watchswifty-import-example.csv""#))
                 #expect(res.body.string.contains("docs/import.md#other-trackers-standard-csv"))
             }

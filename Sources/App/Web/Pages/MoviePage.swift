@@ -44,7 +44,8 @@ struct MoviePage: HTML {
                     div(.class("title-actions")) {
                         WatchLaterToggle(kind: .movie, tmdbID: title.tmdbID, onList: watchLater)
                     }
-                    CommentBox(id: "movie-comment", action: "/movie/\(title.tmdbID)/comment", caption: "Kommentar zum Film", comment: comment)
+                    CommentBox(id: "movie-comment", action: "/movie/\(title.tmdbID)/comment", caption: loc("Kommentar zum Film",
+                        "Comment on the movie"), comment: comment)
                 }
             }
             if let availability { AvailabilityBlock(view: availability) }
@@ -67,14 +68,14 @@ struct MovieWatchesSection: HTML {
 
     var body: some HTML {
         section(.id("movie-watches")) {
-            h2 { "Gesehen" }
+            h2 { loc("Gesehen", "Watched") }
             if watches.isEmpty {
-                p(.class("muted")) { "Noch nicht gesehen." }
+                p(.class("muted")) { loc("Noch nicht gesehen.", "Not watched yet.") }
             } else {
                 WatchList(watches: watches, deletePrefix: "/movie/\(tmdbID)/watches", target: "#movie-watches")
             }
             WatchForm(action: "/movie/\(tmdbID)/watch", target: "#movie-watches",
-                      submitLabel: watches.isEmpty ? "Gesehen" : "Erneut gesehen", rewatch: !watches.isEmpty,
+                      submitLabel: watches.isEmpty ? loc("Gesehen", "Watched") : loc("Erneut gesehen", "Watched again"), rewatch: !watches.isEmpty,
                       today: today, defaultService: watches.first?.streamingService)
         }
     }

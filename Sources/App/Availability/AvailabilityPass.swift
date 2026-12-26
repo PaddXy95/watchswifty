@@ -45,13 +45,13 @@ func refreshWatchLaterAvailability(db: any Database, provider: TMDBProvider, cip
                 try await notices.reconcile(titleID: titleID, now: now)
                 result.refreshed += 1
             } catch {
-                logger.warning("Verfügbarkeit für \(title.name) nicht abgefragt: \(error)")
+                logger.warning(.loc("Verfügbarkeit für \(title.name) nicht abgefragt: \(error)", "Availability of \(title.name) not fetched: \(error)"))
                 result.failed += 1
             }
         }
         result.expired = try await availability.expire(now: now)
     } catch {
-        logger.error("Verfügbarkeit: Durchgang fehlgeschlagen: \(error)")
+        logger.error(.loc("Verfügbarkeit: Durchgang fehlgeschlagen: \(error)", "Availability: run failed: \(error)"))
     }
     return result
 }

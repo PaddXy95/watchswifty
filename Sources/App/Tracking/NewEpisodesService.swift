@@ -117,6 +117,6 @@ struct NewEpisodesService {
         }
         return titles.map { title in
             FollowedSeries(tmdbID: title.tmdbID, name: title.name, nextEpisode: title.id.flatMap { nextByTitle[$0] }.map(EpisodeInfo.init))
-        }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        }.sorted { inNameOrder($0.name, $1.name) == .orderedAscending }
     }
 }

@@ -2,7 +2,7 @@ import Foundation
 import Vapor
 
 /// Proof that the acting admin is present, not just their device or session (security audit F10): needed to grant
-/// admin rights and to set the password of, or create a linking link for, another admin. Otherwise a stolen admin
+/// admin rights and to set the password of, or create an SSO link for, another admin. Otherwise a stolen admin
 /// device could mint or take over a peer admin, who then acts on the owner's own account.
 enum AdminConfirmation: Sendable {
     /// Web: confirmed with the password or through the provider within the last five minutes.
@@ -11,16 +11,25 @@ enum AdminConfirmation: Sendable {
     case password(String?)
 
     /// Error text when the web confirmation is missing or older than five minutes.
-    static let neededMessage = "Bitte zuerst bestätigen, dass du es bist (gilt 5 Minuten)."
+    static var neededMessage: String {
+        loc("Bitte zuerst bestätigen, dass du es bist (gilt 5 Minuten).",
+            "Please confirm first that it is you (valid for 5 minutes).")
+    }
     /// Error text when an App API request lacks the current password.
-    static let passwordNeededMessage = "Zur Bestätigung bitte dein aktuelles Passwort mitschicken."
+    static var passwordNeededMessage: String {
+        loc("Zur Bestätigung bitte dein aktuelles Passwort mitschicken.",
+            "To confirm, please send your current password as well.")
+    }
     /// Error text for accounts without a usable password, which can only confirm in the browser.
-    static let browserOnlyMessage = "Dein Konto hat kein Passwort – Admin-Rechte bitte im Browser vergeben."
+    static var browserOnlyMessage: String {
+        loc("Dein Konto hat kein Passwort – Admin-Rechte bitte im Browser vergeben.",
+            "Your account has no password – please grant admin rights in the browser.")
+    }
     /// Web session key: when the admin last confirmed with their password (seconds since 1970).
     static let sessionKey = "admin.confirmedAt"
 
     /// Builds the 403 `confirmationRequired` API error.
-    /// - Parameter message: The German message to return.
+    /// - Parameter message: The localized message to return.
     /// - Returns: The API error.
     static func required(_ message: String) -> APIError {
         APIError(status: .forbidden, code: "confirmationRequired", message: message)

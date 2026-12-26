@@ -2,7 +2,8 @@ import Elementary
 import ElementaryHTMX2
 import Foundation
 
-/// „Aus anderen Trackern importieren“: upload of the standard CSV and review of unclear titles.
+/// „Aus Datei importieren“ (import from a file): upload of a WatchSwifty export or the standard CSV and review of unclear
+/// titles.
 struct StandardImportPage: HTML {
     let nav: NavContext
     /// All entries of the last upload.
@@ -18,43 +19,51 @@ struct StandardImportPage: HTML {
     private var imported: [ImportEntry] { entries.filter { $0.entryStatus == .imported } }
 
     var body: some HTML {
-        PageLayout(title: "Aus anderen Trackern importieren", nav: nav) {
+        PageLayout(title: loc("Aus Datei importieren", "Import from file"), nav: nav) {
             SectionTabs.account(.importing)
-            h1 { "Aus anderen Trackern importieren" }
-            p(.class("muted")) { a(.href("/import")) { "← Zurück zum Netflix-Import" } }
+            h1 { loc("Aus Datei importieren", "Import from file") }
+            p(.class("muted")) { a(.href("/import")) { loc("← Zurück zum Netflix-Import", "← Back to the Netflix import") } }
             section {
                 p {
-                    "CSV im WatchSwifty-Format – zum Beispiel aus Letterboxd, IMDb oder Trakt umgebaut. "
-                    "Pflicht sind die Spalten type und title, alles andere ist optional."
+                    loc("Ein Export aus WatchSwifty (JSON) oder eine CSV im WatchSwifty-Format, zum Beispiel aus Letterboxd, IMDb oder ",
+                        "An export from WatchSwifty (JSON) or a CSV in the WatchSwifty format, for example converted from Letterboxd, IMDb or ")
+                    loc("Trakt umgebaut. In der CSV sind die Spalten type und title Pflicht, alles andere ist optional.",
+                        "Trakt. In the CSV the columns type and title are required, everything else is optional.")
                 }
                 p {
-                    a(.href("/import/watchswifty-import-example.csv"), .custom(name: "download", value: "")) { "Beispieldatei herunterladen" }
+                    a(.href("/import/watchswifty-import-example.csv"), .custom(name: "download", value: "")) { loc("Beispieldatei herunterladen", "Download sample file") }
                     " · "
-                    DocsLink(page: "import.md#other-trackers-standard-csv", label: "Format und Umbau-Hinweise")
+                    DocsLink(page: "import.md#other-trackers-standard-csv", label: loc("Format und Umbau-Hinweise", "Format and conversion notes"))
+                    " · "
+                    DocsLink(page: "import.md#watchswifty-export", label: loc("Export und Umzug", "Export and moving servers"))
                 }
                 ul(.class("muted")) {
-                    li { "Jede movie- und episode-Zeile wird eine Sichtung." }
-                    li { "Eine series-Zeile nimmt die Serie mit Bewertung und Kommentar in die Bibliothek auf." }
-                    li { "Ein neuer Upload ersetzt diese Liste; schon vorhandene Sichtungen werden nicht doppelt angelegt." }
+                    li { loc("Ein Export bringt auch Listen, Staffel-Kommentare und mehrfaches Sehen mit.",
+                             "An export also brings lists, season comments and repeated viewings.") }
+                    li { loc("Jede movie- und episode-Zeile wird eine Sichtung.", "Every movie and episode row becomes a viewing.") }
+                    li { loc("Eine series-Zeile nimmt die Serie mit Bewertung und Kommentar in die Bibliothek auf.",
+                             "A series row adds the series with its rating and comment to the library.") }
+                    li { loc("Ein neuer Upload ersetzt diese Liste; schon vorhandene Sichtungen werden nicht doppelt angelegt.",
+                             "A new upload replaces this list; existing viewings are not added twice.") }
                 }
                 Messages(error: error, notice: notice)
                 form(.method(.post), .action("/import/standard"), .custom(name: "enctype", value: "multipart/form-data")) {
-                    input(.type(.file), .name("file"), .custom(name: "accept", value: ".csv,text/csv"), .required)
-                    button(.type(.submit), .class("primary")) { "Hochladen" }
+                    input(.type(.file), .name("file"), .custom(name: "accept", value: ".csv,.json,text/csv,application/json"), .required)
+                    button(.type(.submit), .class("primary")) { loc("Hochladen", "Upload") }
                 }
             }
             if !entries.isEmpty {
                 ImportStatusBox(entries: entries)
                 section {
-                    h2 { "Zu prüfen" }
-                    if open.isEmpty { p(.class("muted")) { "Nichts zu prüfen." } }
+                    h2 { loc("Zu prüfen", "To review") }
+                    if open.isEmpty { p(.class("muted")) { loc("Nichts zu prüfen.", "Nothing to review.") } }
                     div(.class("card-list")) {
                         for entry in open { ImportEntryCard(entry: entry) }
                     }
                 }
                 if !imported.isEmpty {
                     details(.class("film-imported")) {
-                        summary { "Übernommene Titel anzeigen (\(imported.count))" }
+                        summary { loc("Übernommene Titel anzeigen (\(imported.count))", "Show added titles (\(imported.count))") }
                         div(.class("card-list")) {
                             for entry in imported { ImportEntryCard(entry: entry) }
                         }
@@ -82,13 +91,14 @@ struct ImportStatusBox: HTML {
         let pending = count(.pending)
         div(.id("import-status"), .class("film-status")) {
             p {
-                "\(count(.imported)) übernommen · \(count(.review)) zu prüfen · \(count(.notFound)) nicht gefunden · "
-                "\(count(.skipped)) übersprungen"
-                if pending > 0 { " · \(pending) in Arbeit" }
+                loc("\(count(.imported)) übernommen · \(count(.review)) zu prüfen · \(count(.notFound)) nicht gefunden · ",
+                    "\(count(.imported)) added · \(count(.review)) to review · \(count(.notFound)) not found · ")
+                loc("\(count(.skipped)) übersprungen", "\(count(.skipped)) skipped")
+                if pending > 0 { loc(" · \(pending) in Arbeit", " · \(pending) in progress") }
             }
             if let pendingError {
                 p(.class("error"), .custom(name: "role", value: "alert")) { pendingError }
-                button(.hx.post("/import/standard/retry"), .hx.target("#import-status"), .hx.swap(.outerHTML)) { "Erneut versuchen" }
+                button(.hx.post("/import/standard/retry"), .hx.target("#import-status"), .hx.swap(.outerHTML)) { loc("Erneut versuchen", "Try again") }
             }
         }
         .attributes(.hx.get("/import/standard/status?polling=1"), .custom(name: "hx-trigger", value: "every 2s"), .hx.swap(.outerHTML),
@@ -118,34 +128,35 @@ struct ImportEntryCard: HTML {
                     strong { entry.title }
                     if let year = entry.year { " (\(year))" }
                     span(.class("muted")) {
-                        " · \(isSeries ? "Serie" : "Film")"
-                        " · \(watches == 1 ? "1 Sichtung" : "\(watches) Sichtungen")"
+                        " · \(isSeries ? loc("Serie", "Series") : loc("Film", "Movie"))"
+                        " · \(watches == 1 ? loc("1 Sichtung", "1 viewing") : loc("\(watches) Sichtungen", "\(watches) viewings"))"
                         if let rating = entry.rating { " · ★ \(rating)" }
                     }
                 }
                 switch entry.entryStatus {
                 case .imported:
                     p(.class("notice")) {
-                        "✓ übernommen · "
+                        loc("✓ übernommen · ", "✓ added · ")
                         if let tmdbID = entry.tmdbID {
                             if isSeries {
-                                a(.href("/tv/\(tmdbID)")) { "Serie öffnen" }
+                                a(.href("/tv/\(tmdbID)")) { loc("Serie öffnen", "Open series") }
                             } else {
-                                a(.href("/movie/\(tmdbID)")) { "Film öffnen" }
+                                a(.href("/movie/\(tmdbID)")) { loc("Film öffnen", "Open movie") }
                             }
                         }
                     }
                     if entry.missingEpisodes > 0 {
                         p(.class("muted")) {
-                            entry.missingEpisodes == 1 ? "1 Episode nicht gefunden" : "\(entry.missingEpisodes) Episoden nicht gefunden"
+                            entry.missingEpisodes == 1 ? loc("1 Episode nicht gefunden", "1 episode not found")
+                                : loc("\(entry.missingEpisodes) Episoden nicht gefunden", "\(entry.missingEpisodes) episodes not found")
                         }
                     }
                 case .skipped:
-                    p(.class("muted")) { "übersprungen" }
+                    p(.class("muted")) { loc("übersprungen", "skipped") }
                 case .pending:
-                    p(.class("muted")) { entry.error ?? "wartet auf TMDB …" }
+                    p(.class("muted")) { entry.error ?? loc("wartet auf TMDB …", "waiting for TMDB …") }
                 case .review, .notFound:
-                    if entry.entryStatus == .notFound { p(.class("muted")) { "Bei TMDB nicht gefunden." } }
+                    if entry.entryStatus == .notFound { p(.class("muted")) { loc("Bei TMDB nicht gefunden.", "Not found on TMDB.") } }
                     div(.class("candidates")) {
                         for result in entry.candidateList {
                             CandidateRow(result: result, popoverID: CandidateRow.newPopoverID(), acceptURL: "\(path)/accept",
@@ -153,10 +164,10 @@ struct ImportEntryCard: HTML {
                         }
                     }
                     form(.class("inline-form"), .hx.post("\(path)/search"), .hx.target("closest .film-entry"), .hx.swap(.outerHTML)) {
-                        input(.type(.search), .name("q"), .value(entry.title), .custom(name: "aria-label", value: "Anderer Suchbegriff"))
-                        button(.type(.submit)) { "Suchen" }
+                        input(.type(.search), .name("q"), .value(entry.title), .custom(name: "aria-label", value: loc("Anderer Suchbegriff", "Different search term")))
+                        button(.type(.submit)) { loc("Suchen", "Search") }
                     }
-                    button(.hx.post("\(path)/skip"), .hx.target("closest .film-entry"), .hx.swap(.outerHTML)) { "Überspringen" }
+                    button(.hx.post("\(path)/skip"), .hx.target("closest .film-entry"), .hx.swap(.outerHTML)) { loc("Überspringen", "Skip") }
                 }
             }
         }

@@ -49,7 +49,8 @@ struct SystemController {
         let wasEnabled = try await updates.settings().updateCheck
         try await updates.setEnabled(enabled)
         if enabled && !wasEnabled { try await updates.checkNow() }
-        return try await page(req, notice: enabled ? "Automatische Prüfung eingeschaltet." : "Automatische Prüfung ausgeschaltet.",
+        return try await page(req, notice: enabled ? loc("Automatische Prüfung eingeschaltet.", "Automatic check turned on.") : loc("Automatische Prüfung ausgeschaltet.",
+            "Automatic check turned off."),
                               open: .updates)
     }
 
@@ -73,7 +74,7 @@ struct SystemController {
         } catch let error as APIError {
             return try await page(req, status: error.status, error: error.message, mailForm: MailFormValues(input), open: .mail)
         }
-        return try await page(req, notice: "E-Mail-Einstellungen gespeichert.", open: .mail)
+        return try await page(req, notice: loc("E-Mail-Einstellungen gespeichert.", "E-mail settings saved."), open: .mail)
     }
 
     /// `POST /admin/system/mail/delete`: removes the mail settings.
@@ -82,7 +83,7 @@ struct SystemController {
     /// - Throws: Database errors.
     func deleteMail(req: Request) async throws -> HTMLResponse {
         try await req.mailSettings.delete()
-        return try await page(req, notice: "E-Mail-Einstellungen gelöscht.", open: .mail)
+        return try await page(req, notice: loc("E-Mail-Einstellungen gelöscht.", "E-mail settings deleted."), open: .mail)
     }
 
     /// `POST /admin/system/mail/test`: sends a test mail with the stored settings.
@@ -99,7 +100,7 @@ struct SystemController {
             let apiError = APIError.from(error)
             return try await page(req, status: apiError.status, error: apiError.message, testRecipient: to, open: .mail)
         }
-        return try await page(req, notice: "Testmail gesendet.", testRecipient: to, open: .mail)
+        return try await page(req, notice: loc("Testmail gesendet.", "Test mail sent."), testRecipient: to, open: .mail)
     }
 
     // MARK: - Benachrichtigungen
@@ -122,7 +123,7 @@ struct SystemController {
             return try await page(req, status: error.status, error: error.message,
                                   notificationsForm: (input.dailyRunTime, input.webhookURL ?? ""), open: .notifications)
         }
-        return try await page(req, notice: "Benachrichtigungen gespeichert.", open: .notifications)
+        return try await page(req, notice: loc("Benachrichtigungen gespeichert.", "Notifications saved."), open: .notifications)
     }
 
     /// `POST /admin/system/notifications/webhook/delete`: removes the KNot webhook.
@@ -131,7 +132,7 @@ struct SystemController {
     /// - Throws: Database errors.
     func deleteWebhook(req: Request) async throws -> HTMLResponse {
         try await req.notificationSettings.removeWebhook()
-        return try await page(req, notice: "Webhook entfernt.", open: .notifications)
+        return try await page(req, notice: loc("Webhook entfernt.", "Webhook removed."), open: .notifications)
     }
 
     // MARK: - Anmeldung (SSO)
@@ -148,12 +149,13 @@ struct SystemController {
         } catch let error as APIError {
             return try await page(req, status: error.status, error: error.message, oidcForm: OIDCFormValues(input), open: .oidc)
         }
-        let notice = "Anmelde-Einstellungen gespeichert."
+        let notice = loc("Anmelde-Einstellungen gespeichert.", "Sign-in settings saved.")
         guard let config = saved.config else { return try await page(req, notice: notice, open: .oidc) }
         switch await Self.check(req, config) {
         case .success(let text): return try await page(req, notice: notice + " " + text, open: .oidc)
         case .failure(let failure):
-            return try await page(req, error: "Gespeichert, aber die Prüfung schlug fehl: \(failure.message)", open: .oidc)
+            return try await page(req, error: loc("Gespeichert, aber die Prüfung schlug fehl: \(failure.message)",
+                                                  "Saved, but the check failed: \(failure.message)"), open: .oidc)
         }
     }
 
@@ -181,7 +183,7 @@ struct SystemController {
         } catch let error as APIError {
             return try await page(req, status: error.status, error: error.message, open: .oidc)
         }
-        return try await page(req, notice: "Anmelde-Einstellungen gelöscht.", open: .oidc)
+        return try await page(req, notice: loc("Anmelde-Einstellungen gelöscht.", "Sign-in settings deleted."), open: .oidc)
     }
 
     /// `POST /admin/system/password-login`: turns password login on or off.
@@ -195,35 +197,37 @@ struct SystemController {
         } catch let error as APIError {
             return try await page(req, status: error.status, error: error.message, open: .oidc)
         }
-        return try await page(req, notice: enabled ? "Passwort-Login eingeschaltet." : "Passwort-Login abgeschaltet.", open: .oidc)
+        return try await page(req, notice: enabled ? loc("Passwort-Login eingeschaltet.", "Password sign-in turned on.") : loc("Passwort-Login abgeschaltet.",
+            "Password sign-in turned off."), open: .oidc)
     }
 
     /// „Verbindung testen“: discovery and keys afresh; the text for the page either way.
     /// - Parameters:
     ///   - req: The incoming request.
     ///   - config: The OIDC setup to test.
-    /// - Returns: The German success text (issuer and key count), or a `CheckFailure` with the reason.
+    /// - Returns: The localized success text (issuer and key count), or a `CheckFailure` with the reason.
     static func check(_ req: Request, _ config: OIDCConfig) async -> Result<String, CheckFailure> {
         do {
             let result = try await req.application.oidcProviders.provider(for: config).check()
-            return .success("Verbindung in Ordnung: Issuer \(result.issuer), \(result.keyCount) Schlüssel.")
+            return .success(loc("Verbindung in Ordnung: Issuer \(result.issuer), \(result.keyCount) Schlüssel.",
+                                "Connection OK: issuer \(result.issuer), \(countLabel(result.keyCount, "key", "keys"))."))
         } catch let error as OIDCError {
-            req.logger.warning("OIDC-Prüfung fehlgeschlagen: \(error.logDescription)")
+            req.logger.warning(.loc("OIDC-Prüfung fehlgeschlagen: \(error.logDescription)", "OIDC check failed: \(error.logDescription)"))
             return .failure(CheckFailure(message: error.adminDescription(name: config.displayName)))
         } catch {
-            return .failure(CheckFailure(message: "\(config.displayName) ist nicht erreichbar."))
+            return .failure(CheckFailure(message: loc("\(config.displayName) ist nicht erreichbar.", "Cannot reach \(config.displayName).")))
         }
     }
 
-    /// German message of a failed OIDC connection test.
+    /// localized message of a failed OIDC connection test.
     struct CheckFailure: Error { let message: String }
 
     /// Renders the system page with the update, mail, SSO and notification state.
     /// - Parameters:
     ///   - req: The incoming request.
     ///   - status: HTTP status of the response.
-    ///   - notice: German success notice to show.
-    ///   - error: German error message to show.
+    ///   - notice: Localized success notice to show.
+    ///   - error: localized error message to show.
     ///   - mailForm: Entered mail values to show again after an error.
     ///   - testRecipient: Test mail recipient; defaults to the admin's own address.
     ///   - oidcForm: Entered OIDC values to show again after an error.

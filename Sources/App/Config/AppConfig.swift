@@ -10,7 +10,7 @@ enum ConfigError: Error, Equatable, CustomStringConvertible {
     /// The German message for the console.
     var description: String {
         switch self {
-        case .missing(let name): "Fehlende Umgebungsvariable: \(name)"
+        case .missing(let name): loc("Fehlende Umgebungsvariable: \(name)", "Missing environment variable: \(name)")
         case .invalid(let message): message
         }
     }
@@ -18,6 +18,7 @@ enum ConfigError: Error, Equatable, CustomStringConvertible {
 
 /// Server configuration, read from the environment at startup (`entrypoint.swift`) or built for tests (`testing`).
 struct AppConfig: Sendable {
+    /// Language tag for TMDB requests (`de-DE`, `en-US`); also decides the UI language (`language`).
     var tmdbLanguage: String
     var databasePath: String
     var host: String
@@ -63,7 +64,7 @@ struct AppConfig: Sendable {
         let publicOrigins = (value("PUBLIC_ORIGIN") ?? "").split(separator: ",")
             .map { OriginCheckMiddleware.normalizeOrigin(String($0)) }.filter { !$0.isEmpty }
         var config = AppConfig(
-            tmdbLanguage: value("TMDB_LANGUAGE") ?? "de-DE",
+            tmdbLanguage: tmdbLanguage(env),
             databasePath: value("DATABASE_PATH") ?? "/data/watchswifty.sqlite",
             host: value("HOST") ?? "0.0.0.0",
             port: value("PORT").flatMap(Int.init) ?? 8080,
@@ -78,13 +79,34 @@ struct AppConfig: Sendable {
         config.passwordLoginForced = value("PASSWORD_LOGIN")?.lowercased() == "true"
         if let raw = value("PASSWORD_LOGIN"), !config.passwordLoginForced {
             config.environmentHints.append(
-                "PASSWORD_LOGIN=\(raw) wird ignoriert – nur PASSWORD_LOGIN=true wirkt (Notschalter); den Passwort-Login unter Admin → System abschalten.")
+                loc("PASSWORD_LOGIN=\(raw) wird ignoriert – nur PASSWORD_LOGIN=true wirkt (Notschalter); den Passwort-Login unter Admin → System abschalten.",
+                    "PASSWORD_LOGIN=\(raw) is ignored – only PASSWORD_LOGIN=true has an effect (emergency switch); turn off password sign-in under Admin → System."))
         }
         for name in ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_CLIENT_SECRET_FILE", "OIDC_REDIRECT_URL", "OIDC_NAME"]
         where value(name) != nil {
-            config.environmentHints.append("\(name) wird ignoriert – SSO wird unter Admin → System → Anmeldung über OIDC (SSO) eingerichtet.")
+            config.environmentHints.append(loc("\(name) wird ignoriert – SSO wird unter Admin → System → Anmeldung über OIDC (SSO) eingerichtet.",
+                                               "\(name) is ignored – SSO is set up under Admin → System → Sign-in with OIDC (SSO)."))
         }
         return config
+    }
+
+    /// `TMDB_LANGUAGE` with a hyphen, as TMDB expects it (`de_AT` → `de-AT`); `de-DE` when unset or blank.
+    /// - Parameter env: The process environment.
+    /// - Returns: The language tag.
+    static func tmdbLanguage(_ env: [String: String]) -> String {
+        let tag = (env["TMDB_LANGUAGE"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "_", with: "-")
+        return tag.isEmpty ? "de-DE" : tag
+    }
+
+    /// The language of UI, mails and log.
+    var language: AppLanguage { AppLanguage(tmdbLanguage: tmdbLanguage) }
+
+    /// Country new accounts start with for streaming availability: the one in `TMDB_LANGUAGE` (`de-AT` → `AT`),
+    /// without one `DE` for German and `US` for every other language.
+    var defaultRegion: String {
+        let country = tmdbLanguage.split(whereSeparator: { $0 == "-" || $0 == "_" }).dropFirst().map(String.init)
+            .first { $0.count == 2 && $0.allSatisfy { $0.isASCII && $0.isLetter } }
+        return country?.uppercased() ?? (language == .german ? "DE" : "US")
     }
 
     /// Configuration for tests: in-memory SQLite, bcrypt cost 4, no login delay, background jobs off and today pinned
@@ -102,6 +124,13 @@ struct AppConfig: Sendable {
             bcryptCost: 4
         )
         config.today = { "2026-11-07" }
+        return config
+    }
+
+    /// `testing` on an English server.
+    static var testingEnglish: AppConfig {
+        var config = testing
+        config.tmdbLanguage = "en-US"
         return config
     }
 

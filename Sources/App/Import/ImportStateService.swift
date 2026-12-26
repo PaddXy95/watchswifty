@@ -85,13 +85,14 @@ struct ImportStateService {
 }
 
 extension NetflixCSVError {
-    /// German message shown by the web page and the API.
-    var germanMessage: String {
+    /// Localized message shown by the web page and the API.
+    var message: String {
         switch self {
         case .notNetflixHistory: ImportController.notNetflixMessage
-        case let .invalidDate(line, value): "Zeile \(line): ungültiges Datum „\(value)“."
+        case let .invalidDate(line, value): loc("Zeile \(line): ungültiges Datum „\(value)“.", "Line \(line): invalid date “\(value)”.")
         case let .tooManyRows(limit):
-            "Pro Konto werden höchstens \(limit.formatted(.number.locale(Locale(identifier: "de_DE")))) Netflix-Zeilen gespeichert – dieser Import würde die Grenze überschreiten."
+            loc("Pro Konto werden höchstens \(groupedThousands(limit)) Netflix-Zeilen gespeichert – dieser Import würde die Grenze überschreiten.",
+                "At most \(groupedThousands(limit)) Netflix rows are stored per account – this import would exceed the limit.")
         }
     }
 }

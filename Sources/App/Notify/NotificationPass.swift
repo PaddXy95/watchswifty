@@ -22,7 +22,7 @@ struct NotificationPassResult: Equatable, Sendable {
 ///   - notifications: Sends the digests.
 ///   - today: Today as `YYYY-MM-DD`.
 ///   - now: The sending time recorded on the notices.
-///   - logger: Receives warnings and errors.
+///   - logger: Receives sent digests, warnings and errors.
 /// - Returns: How many digests were sent and failed, and how many old records were cleaned up.
 func runNotifications(db: any Database, notifications: NotificationService, today: String, now: Date = .now,
                       logger: Logger) async -> NotificationPassResult {
@@ -36,7 +36,7 @@ func runNotifications(db: any Database, notifications: NotificationService, toda
                 .filter(\.$notifyAvailable == true)
         }.sort(\.$username).all()
     } catch {
-        logger.error("Benachrichtigungen: Abfrage fehlgeschlagen: \(error)")
+        logger.error(.loc("Benachrichtigungen: Abfrage fehlgeschlagen: \(error)", "Notifications: query failed: \(error)"))
         return result
     }
     for user in users {
@@ -51,22 +51,25 @@ func runNotifications(db: any Database, notifications: NotificationService, toda
             do {
                 try await notifications.send(message, to: user)
             } catch let error as NotifyError {
-                logger.warning("Benachrichtigung für \(user.username) fehlgeschlagen: \(error.message)")
+                logger.warning(.loc("Benachrichtigung für \(user.username) fehlgeschlagen: \(error.message)",
+                                   "Notification for \(user.username) failed: \(error.message)"))
                 result.failed += 1
                 continue
             }
+            logger.info(.loc("Benachrichtigung an \(user.username) verschickt", "Notification sent to \(user.username)"))
             try await notices.record(due, userID: user.requireID(), now: now)
             try await availability.markSent(available)
             result.sent += 1
         } catch {
-            logger.warning("Benachrichtigung für \(user.username) fehlgeschlagen: \(String(describing: type(of: error)))")
+            logger.warning(.loc("Benachrichtigung für \(user.username) fehlgeschlagen: \(String(describing: type(of: error)))",
+                               "Notification for \(user.username) failed: \(String(describing: type(of: error)))"))
             result.failed += 1
         }
     }
     do {
         result.cleaned = try await notices.cleanup(today: today)
     } catch {
-        logger.warning("Benachrichtigungen: Aufräumen fehlgeschlagen: \(error)")
+        logger.warning(.loc("Benachrichtigungen: Aufräumen fehlgeschlagen: \(error)", "Notifications: cleanup failed: \(error)"))
     }
     return result
 }

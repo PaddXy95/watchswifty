@@ -24,7 +24,8 @@ struct ImportService {
     var maxStoredRows = ImportService.maxStoredRows
 
     /// Parses an export and stores rows the user does not have yet (idempotent per fingerprint).
-    /// Nothing is stored when the file is invalid or the user would keep more than `maxStoredRows` rows.
+    /// Nothing is stored when the file is invalid or the user would keep more than `maxStoredRows` rows. The counts are
+    /// logged with the username.
     ///
     /// - Parameters:
     ///   - text: The file content, decoded as UTF-8.
@@ -52,6 +53,10 @@ struct ImportService {
                 start += 500
             }
         }
+        // Counts only: which titles someone watched does not belong in the server log.
+        let username = await User.logName(id: userID, on: db)
+        db.logger.info(.loc("Netflix-Import von \(username): \(countLabel(summary.total, "Zeile", "Zeilen")), \(summary.new) neu, \(summary.known) bekannt, \(summary.skipped) übersprungen",
+                           "Netflix import by \(username): \(countLabel(summary.total, "row", "rows")), \(summary.new) new, \(summary.known) known, \(summary.skipped) skipped"))
         return summary
     }
 }

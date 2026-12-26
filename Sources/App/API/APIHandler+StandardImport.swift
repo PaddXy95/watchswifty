@@ -5,10 +5,10 @@ import Vapor
 import WatchSwiftyAPI
 
 extension APIHandler {
-    /// Handles `POST /api/v1/imports/standard`: uploads a standard import file, which replaces the user's earlier
+    /// Handles `POST /api/v1/imports/standard`: uploads a CSV or a WatchSwifty export, which replaces the user's earlier
     /// entries (`ImportEntryService.upload`), and wakes the `ImportWorker`.
-    /// - Parameter input: The generated operation input (multipart form with the file; UTF-8 or Windows-1252, at most
-    ///   `StandardImportController.maxUploadBytes`).
+    /// - Parameter input: The generated operation input (multipart form with the file; a CSV of at most
+    ///   `ImportEntryService.maxCSVBytes` or an export of at most `ImportEntryService.maxExportBytes`).
     /// - Returns: `.ok` with the number of titles and skipped rows.
     /// - Throws: `APIError.unauthorized` / `APIError.tokenExpired` without a valid bearer token,
     ///   `APIError.payloadTooLarge` for a too large file, `APIError.validation` without a file, for an undecodable,
@@ -16,13 +16,13 @@ extension APIHandler {
     func uploadStandardImport(_ input: Operations.uploadStandardImport.Input) async throws -> Operations.uploadStandardImport.Output {
         let user = try APIContext.requireUser()
         let request = try APIContext.request()
-        guard case let .multipartForm(form) = input.body else { throw APIError.validation("Keine Datei hochgeladen.") }
-        let upload = try await uploadedFile(form, limit: StandardImportController.maxUploadBytes) { part in
+        guard case let .multipartForm(form) = input.body else { throw APIError.validation(loc("Keine Datei hochgeladen.", "No file uploaded.")) }
+        let upload = try await uploadedFile(form, limit: ImportEntryService.maxExportBytes) { part in
             if case let .file(file) = part { return (file.payload.body, file.filename) }
             return nil
         }
         let summary = try await ImportEntryService(db: request.db)
-            .upload(userID: user.requireID(), text: try uploadedText(upload.data, allowLatin: true))
+            .upload(userID: user.requireID(), data: upload.data)
         await request.application.importWorker.kick()
         return .ok(.init(body: .json(.init(titles: summary.titles, skippedRows: summary.skippedRows))))
     }
@@ -57,7 +57,7 @@ extension APIHandler {
     ///   body, `TMDBError` when the title is not available.
     func acceptImportEntry(_ input: Operations.acceptImportEntry.Input) async throws -> Operations.acceptImportEntry.Output {
         let (request, entry) = try await importEntry(input.path.id)
-        guard case let .json(body) = input.body else { throw APIError.validation("Ungültige Anfrage.") }
+        guard case let .json(body) = input.body else { throw APIError.validation(loc("Ungültige Anfrage.", "Invalid request.")) }
         try await StandardImporter(db: request.db, tmdb: request.tmdb, today: request.watches.today(),
                              tokenlessUser: request.catalog.tokenlessUser).record(entry, tmdbID: body.tmdbId)
         return .ok(.init(body: .json(Self.importEntry(entry))))
@@ -72,7 +72,7 @@ extension APIHandler {
     ///   body, `TMDBError` from the search.
     func searchImportEntry(_ input: Operations.searchImportEntry.Input) async throws -> Operations.searchImportEntry.Output {
         let (request, entry) = try await importEntry(input.path.id)
-        guard case let .json(body) = input.body else { throw APIError.validation("Ungültige Anfrage.") }
+        guard case let .json(body) = input.body else { throw APIError.validation(loc("Ungültige Anfrage.", "Invalid request.")) }
         let query = body.q.trimmingCharacters(in: .whitespaces)
         if query.count >= 2 {
             try await StandardImporter(db: request.db, tmdb: request.tmdb, today: request.watches.today(),

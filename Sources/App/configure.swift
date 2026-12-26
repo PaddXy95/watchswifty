@@ -44,6 +44,7 @@ func configure(_ app: Application, config: AppConfig, tmdbProvider: TMDBProvider
     app.passwords.use(.bcrypt(cost: config.bcryptCost))
     app.dummyPasswordHash = try app.password.hash([UInt8].random(count: 16).base64)
     app.middleware = Middlewares()
+    app.middleware.use(LanguageMiddleware())
     app.middleware.use(FrameDenyMiddleware())
     app.middleware.use(HTMLErrorMiddleware())
     app.middleware.use(FileMiddleware(publicDirectory: app.directory.publicDirectory))
@@ -55,6 +56,7 @@ func configure(_ app: Application, config: AppConfig, tmdbProvider: TMDBProvider
               isSecure: false, isHTTPOnly: true, sameSite: .lax)
     }
     app.middleware.use(app.sessions.middleware)
+    app.middleware.use(LanguageMiddleware())   // the session middleware loses task-local values
     app.http.server.configuration.hostname = config.host
     app.http.server.configuration.port = config.port
 
@@ -109,11 +111,14 @@ func configure(_ app: Application, config: AppConfig, tmdbProvider: TMDBProvider
     app.migrations.add(CreateTitleAvailability())
     app.migrations.add(CreateStreamingServices())
     app.migrations.add(CreateAvailabilityNotice())
+    app.migrations.add(AddImportEntryExtras())
+    app.migrations.add(AddTitleLanguage())
+    app.migrations.add(FreezeWatchRegion())
 
     try routes(app)
     try await app.autoMigrate()
     let encrypted = try await encryptStoredTokens(db: app.db, cipher: app.tokenCipher)
-    if encrypted > 0 { app.logger.notice("\(encrypted) TMDB-Token verschlüsselt gespeichert") }
+    if encrypted > 0 { app.logger.notice(.loc("\(encrypted) TMDB-Token verschlüsselt gespeichert", "\(countLabel(encrypted, "TMDB token", "TMDB tokens")) encrypted")) }
     try await app.updates.loadStatus()
     if let seed = config.oidc {   // tests only: OIDC is configured under System, never from the environment
         try await app.oidcSettings.write(OIDCSettings(displayName: seed.displayName, issuer: seed.issuer, clientID: seed.clientID,
@@ -123,7 +128,7 @@ func configure(_ app: Application, config: AppConfig, tmdbProvider: TMDBProvider
     await app.loginSettings.reload(db: app.db, cipher: app.tokenCipher, forced: config.passwordLoginForced, logger: app.logger)
     for hint in config.environmentHints { app.logger.notice("\(hint)") }
     if config.passwordLoginForced {
-        app.logger.notice("PASSWORD_LOGIN=true: Passwort-Login ist erzwungen (Notschalter).")
+        app.logger.notice(.loc("PASSWORD_LOGIN=true: Passwort-Login ist erzwungen (Notschalter).", "PASSWORD_LOGIN=true: password sign-in is forced (emergency switch)."))
     }
     try await bootstrapAdmin(config: config, login: app.loginSettings.current, db: app.db, logger: app.logger, hasher: app.password)
 

@@ -25,10 +25,10 @@ struct LibraryPage: HTML {
     /// Genres of the user's library (choices of the genre filter).
     var genres: [Genre] = []
 
-    /// Kind filters as (query value, German label).
-    private let filters = [("all", "Alle"), ("tv", "Serien"), ("movie", "Filme"), ("hidden", "Ausgeblendet")]
-    /// Sort orders as (query value, German label).
-    private let sorts = [("recent", "Zuletzt gesehen"), ("rating", "Bewertung"), ("name", "Name")]
+    /// Kind filters as (query value, label).
+    private let filters = [("all", loc("Alle", "All")), ("tv", loc("Serien", "Series")), ("movie", loc("Filme", "Movies")), ("hidden", loc("Ausgeblendet", "Hidden"))]
+    /// Sort orders as (query value, label).
+    private let sorts = [("recent", loc("Zuletzt gesehen", "Last watched")), ("rating", loc("Bewertung", "Rating")), ("name", "Name")]
 
     /// The library's genres plus the active one, so a filter from an old link stays visible and can be cleared.
     private var choices: [Genre] {
@@ -46,15 +46,15 @@ struct LibraryPage: HTML {
     }
 
     var body: some HTML {
-        PageLayout(title: "Bibliothek", nav: navContext) {
+        PageLayout(title: loc("Bibliothek", "Library"), nav: navContext) {
             SectionTabs.library(.titles)
-            h1 { "Bibliothek" }
+            h1 { loc("Bibliothek", "Library") }
             nav(.class("filter-bar"), .custom(name: "aria-label", value: "Filter")) {
                 for (key, label) in filters {
                     a(.href(href(filter: key, sort: sort))) { label }
                         .attributes(.class("active"), .custom(name: "aria-current", value: "page"), when: key == filter)
                 }
-                span(.class("muted")) { " · Sortierung: " }
+                span(.class("muted")) { loc(" · Sortierung: ", " · Sort by: ") }
                 for (key, label) in sorts {
                     a(.href(href(filter: filter, sort: key))) { label }
                         .attributes(.class("active"), .custom(name: "aria-current", value: "true"), when: key == sort)
@@ -70,7 +70,7 @@ struct LibraryPage: HTML {
                     label {
                         "Genre"
                         select(.name("genre")) {
-                            option(.value("")) { "Alle Genres" }
+                            option(.value("")) { loc("Alle Genres", "All genres") }
                             for choice in choices {
                                 option(.value(choice.rawValue)) { choice.label }.attributes(.selected, when: choice == genre)
                             }
@@ -79,7 +79,7 @@ struct LibraryPage: HTML {
                 }
             }
             if items.isEmpty {
-                p(.class("muted")) { "Keine Titel." }
+                p(.class("muted")) { loc("Keine Titel.", "No titles.") }
             }
             div(.class("poster-grid"), .hx.boost(true)) {
                 for item in items {

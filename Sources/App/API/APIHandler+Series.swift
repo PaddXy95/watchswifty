@@ -103,7 +103,7 @@ extension APIHandler {
     ///   without a body, `TMDBError` when the series is neither cached for this user nor loadable from TMDB.
     func setHidden(_ input: Operations.setHidden.Input) async throws -> Operations.setHidden.Output {
         let (request, user, title) = try await seriesContext(input.path.tmdbID)
-        guard case let .json(body) = input.body else { throw APIError.validation("Ungültige Anfrage.") }
+        guard case let .json(body) = input.body else { throw APIError.validation(loc("Ungültige Anfrage.", "Invalid request.")) }
         try await request.watches.setHidden(userID: user.requireID(), titleID: title.requireID(), hidden: body.hidden)
         if !body.hidden {
             do { try await request.catalog.refresh(title) } catch {
@@ -120,7 +120,7 @@ extension APIHandler {
     ///   without a body, `TMDBError` when the series is neither cached for this user nor loadable from TMDB.
     func setFollowed(_ input: Operations.setFollowed.Input) async throws -> Operations.setFollowed.Output {
         let (request, user, title) = try await seriesContext(input.path.tmdbID)
-        guard case let .json(body) = input.body else { throw APIError.validation("Ungültige Anfrage.") }
+        guard case let .json(body) = input.body else { throw APIError.validation(loc("Ungültige Anfrage.", "Invalid request.")) }
         try await request.watches.setFollowed(userID: user.requireID(), titleID: title.requireID(), followed: body.followed)
         return .ok(.init(body: .json(try await Self.seriesDetail(request, user: user, title: title))))
     }

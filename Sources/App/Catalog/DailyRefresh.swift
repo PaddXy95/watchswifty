@@ -93,7 +93,7 @@ func backfillTokens(for titleID: UUID, on db: any Database, cipher: TokenCipher)
 func backfillDetails(db: any Database, provider: TMDBProvider, cipher: TokenCipher, logger: Logger) async -> Int {
     let titles: [Title]
     do { titles = try await titlesMissingDetails(on: db) } catch {
-        logger.warning("Laufzeiten/Genres: Abfrage fehlgeschlagen: \(error)")
+        logger.warning(.loc("Laufzeiten/Genres: Abfrage fehlgeschlagen: \(error)", "Runtimes/genres: query failed: \(error)"))
         return 0
     }
     var refreshed = 0
@@ -105,7 +105,7 @@ func backfillDetails(db: any Database, provider: TMDBProvider, cipher: TokenCiph
                 refreshed += 1
             }
         } catch {
-            logger.warning("Laufzeit/Genres für \(title.name) nicht geladen: \(error)")
+            logger.warning(.loc("Laufzeit/Genres für \(title.name) nicht geladen: \(error)", "Runtime/genres of \(title.name) not loaded: \(error)"))
         }
     }
     return refreshed
@@ -116,7 +116,8 @@ func backfillDetails(db: any Database, provider: TMDBProvider, cipher: TokenCiph
 /// as the last run only when it completed.
 ///
 /// Also deletes expired App API device tokens, password links, OIDC link tokens and idle web sessions, and requeues
-/// unmatched Netflix rows of refreshed series. A failing step does not stop the pass; failures are logged, except for
+/// unmatched Netflix rows of refreshed series. The log gets a line at the start and the end. A failing
+/// step does not stop the pass; failures are logged, except for
 /// the token and session cleanups, which are skipped silently.
 /// - Parameters:
 ///   - application: The application providing database, TMDB provider, workers and settings.
@@ -128,23 +129,28 @@ func runDailyPass(_ application: Application, now: Date = .now) async {
     let worker = application.matchingWorker
     let logger = application.logger
     let cipher = application.tokenCipher
+    let clock = ContinuousClock()
+    let started = clock.now
+    logger.info(.loc("Täglicher Durchgang gestartet", "Daily run started"))
     let filled = await backfillDetails(db: db, provider: provider, cipher: cipher, logger: logger)
-    if filled > 0 { logger.info("Laufzeiten/Genres nachgeladen: \(filled) Titel") }
+    if filled > 0 { logger.info(.loc("Laufzeiten/Genres nachgeladen: \(filled) Titel", "Runtimes/genres loaded: \(countLabel(filled, "title", "titles"))")) }
     if let expired = try? await APITokenService(db: db).deleteExpired(), expired > 0 {
-        logger.info("App-API: \(expired) abgelaufene Geräte-Tokens gelöscht")
+        logger.info(.loc("App-API: \(expired) abgelaufene Geräte-Tokens gelöscht",
+                        "App API: \(countLabel(expired, "expired device token", "expired device tokens")) deleted"))
     }
     if let expired = try? await PasswordTokenService(db: db).deleteExpired(), expired > 0 {
-        logger.info("\(expired) abgelaufene Links zum Passwort-Setzen gelöscht")
+        logger.info(.loc("\(expired) abgelaufene Links zum Passwort-Setzen gelöscht", "\(countLabel(expired, "expired password link", "expired password links")) deleted"))
     }
     if let expired = try? await OIDCLinkTokenService(db: db).deleteExpired(), expired > 0 {
-        logger.info("\(expired) abgelaufene Verknüpfungslinks gelöscht")
+        logger.info(.loc("\(expired) abgelaufene Verknüpfungslinks gelöscht", "\(countLabel(expired, "expired SSO link", "expired SSO links")) deleted"))
     }
     if let idle = try? await WebSession.deleteIdle(on: db, now: now), idle > 0 {
-        logger.info("\(idle) unbenutzte Web-Sitzungen beendet")
+        logger.info(.loc("\(idle) unbenutzte Web-Sitzungen beendet", "\(countLabel(idle, "idle web session", "idle web sessions")) ended"))
     }
     let maintenance = await maintainCatalog(db: db, provider: provider, cipher: cipher, logger: logger)
     if !maintenance.isEmpty {
-        logger.info("TMDB-Cache-Pflege: \(maintenance.refreshed) aktualisiert, \(maintenance.deleted) gelöscht, \(maintenance.cleared) geleert, \(maintenance.candidatesCleared) Vorschlagslisten verworfen")
+        logger.info(.loc("TMDB-Cache-Pflege: \(maintenance.refreshed) aktualisiert, \(maintenance.deleted) gelöscht, \(maintenance.cleared) geleert, \(maintenance.candidatesCleared) Vorschlagslisten verworfen",
+                        "TMDB cache maintenance: \(maintenance.refreshed) refreshed, \(maintenance.deleted) deleted, \(maintenance.cleared) cleared, \(countLabel(maintenance.candidatesCleared, "suggestion list", "suggestion lists")) discarded"))
     }
     do {
         let due = try await seriesDueForRefresh(on: db)
@@ -157,28 +163,43 @@ func runDailyPass(_ application: Application, now: Date = .now) async {
                 else { continue }
                 requeued += try await requeueUnmatchedRows(titleID: title.requireID(), on: db)
             } catch {
-                logger.warning("TMDB-Abgleich für \(title.name) fehlgeschlagen: \(error)")
+                logger.warning(.loc("TMDB-Abgleich für \(title.name) fehlgeschlagen: \(error)", "TMDB sync of \(title.name) failed: \(error)"))
             }
         }
-        logger.info("TMDB-Abgleich: \(due.count) Serien geprüft, \(requeued) Netflix-Zeilen erneut zur Zuordnung")
+        logger.info(.loc("TMDB-Abgleich: \(due.count) Serien geprüft, \(requeued) Netflix-Zeilen erneut zur Zuordnung",
+                        "TMDB sync: \(due.count) series checked, \(countLabel(requeued, "Netflix row", "Netflix rows")) queued for matching again"))
         if requeued > 0 { await worker.kick() }
     } catch {
-        logger.error("TMDB-Abgleich fehlgeschlagen: \(error)")
+        logger.error(.loc("TMDB-Abgleich fehlgeschlagen: \(error)", "TMDB sync failed: \(error)"))
     }
     let available = await refreshWatchLaterAvailability(db: db, provider: provider, cipher: cipher, logger: logger, now: now)
     if available != AvailabilityPassResult() {
-        logger.info("Verfügbarkeit: \(available.refreshed) Titel abgefragt, \(available.failed) fehlgeschlagen, \(available.expired) veraltet gelöscht")
+        logger.info(.loc("Verfügbarkeit: \(available.refreshed) Titel abgefragt, \(available.failed) fehlgeschlagen, \(available.expired) veraltet gelöscht",
+                        "Availability: \(countLabel(available.refreshed, "title", "titles")) fetched, \(available.failed) failed, \(available.expired) outdated deleted"))
     }
     let notified = await runNotifications(db: db, notifications: application.notifications, today: application.appConfig.today(),
                                           logger: logger)
     if notified.sent > 0 || notified.failed > 0 {
-        logger.info("Benachrichtigungen: \(notified.sent) verschickt, \(notified.failed) fehlgeschlagen")
+        logger.info(.loc("Benachrichtigungen: \(notified.sent) verschickt, \(notified.failed) fehlgeschlagen",
+                        "Notifications: \(notified.sent) sent, \(notified.failed) failed"))
     }
     // Only a complete pass counts (its start time): one cut short by a shutdown is repeated after the restart.
-    guard !Task.isCancelled else { return }
-    do { try await application.notificationSettings.markRun(at: now) } catch {
-        logger.warning("Täglicher Durchgang: Zeitpunkt nicht gespeichert: \(error)")
+    guard !Task.isCancelled else {
+        logger.info(.loc("Täglicher Durchgang abgebrochen", "Daily run canceled"))
+        return
     }
+    do { try await application.notificationSettings.markRun(at: now) } catch {
+        logger.warning(.loc("Täglicher Durchgang: Zeitpunkt nicht gespeichert: \(error)", "Daily run: time not saved: \(error)"))
+    }
+    logger.info(.loc("Täglicher Durchgang beendet (\(shortDuration(clock.now - started)))", "Daily run finished (\(shortDuration(clock.now - started)))"))
+}
+
+/// A duration for the log: whole seconds below a minute, else whole minutes.
+/// - Parameter duration: The elapsed time.
+/// - Returns: For example `12 s` or `3 min`.
+func shortDuration(_ duration: Duration) -> String {
+    let seconds = duration.components.seconds
+    return seconds < 60 ? "\(seconds) s" : "\(seconds / 60) min"
 }
 
 /// Runs the daily pass at the admin's time (server time zone). After a start it runs at once (after 60 s) only when
@@ -206,7 +227,7 @@ struct DailyRefreshLifecycle: LifecycleHandler {
             while !Task.isCancelled {
                 let time = (try? await settings.settings().dailyRunTime) ?? DailySchedule.defaultTime
                 let next = DailySchedule.nextRun(after: .now, time: time, timeZone: .current)
-                logger.info("Nächster täglicher Durchgang: \(formatDateTime(next)) Uhr")
+                logger.info(.loc("Nächster täglicher Durchgang: \(formatDateTime(next)) Uhr", "Next daily run: \(formatDateTime(next))"))
                 if await trigger.sleep(until: next) { continue }
                 if Task.isCancelled { break }
                 await runDailyPass(application)

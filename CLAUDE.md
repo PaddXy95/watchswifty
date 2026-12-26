@@ -8,9 +8,17 @@ WatchSwifty is a self-hosted series and movie tracker: Swift 6.3+, Vapor 4, Flue
 with Elementary + htmx (no JS build step), plus a JSON App API. Data comes from TMDB; Netflix viewing history can be
 imported.
 
-**Languages:** everything a user sees in the app (UI text, error messages, flash messages) is **German**. The README,
-`docs/*.md`, CHANGELOG, the OpenAPI descriptions, code identifiers and code comments are **English**; English docs
-quote German UI labels verbatim with the English meaning in parentheses, e.g. **Konto** (account). Design specs and
+**Languages:** everything a user or admin reads (UI, mails, API messages, log, commands) exists in **German and
+English**, chosen per server by `TMDB_LANGUAGE` (`AppLanguage`: `de…` is German, everything else English). Write both
+texts at the place of use: `loc("Konto", "Account")`, log lines `logger.info(.loc("…", "…"))`; dates, numbers and counts
+through the helpers in `Config/LocalFormats.swift`. Never keep a translated text in a `static let` (it freezes the language), never
+decide anything by a text, and don't translate route paths, command names, raw values, API codes or stored values.
+Routes that need the session but no login use `routes.sessioned` instead of `User.sessionAuthenticator()`, so
+`LanguageMiddleware` runs inside it. Two tests guard this: `LocalizationTests` (no German text outside `loc`) and
+`EnglishPagesTests` (no German word on any page of an English server; add new pages there).
+
+The README, `docs/*.md`, CHANGELOG, the OpenAPI descriptions, code identifiers and code comments are **English**; docs
+name UI labels in English with the German label in parentheses, e.g. **Account** (Konto). Design specs and
 plans under `docs/superpowers/` stay German, and so does `docs/datenschutz-ios-app.md` (the German privacy policy,
 linked from App Store Connect; keep `docs/privacy-ios-app.md` in sync). Commit messages are English Conventional
 Commits (`feat(mail): …`, `fix(auth): …`, `docs: …`, `perf: …`).
@@ -77,15 +85,18 @@ docker build -t watchswifty .
   paths start with `/v1/`); `/api` itself is the API docs page. Handlers must only call the services shared with the
   web UI, so new behavior goes into the service and both front doors get it. Errors are `{"code", "message"}` via
   `APIError`/`APIErrorMiddleware`.
+- `Export`: a user's own data as versioned JSON (`ExportFile`, stable format, spec `2026-12-25-data-export-design.md`),
+  read back through the standard import (`ImportEntry.extras`). **A new per-user table with tracking data must be added
+  to `DataExportService` and `StandardImporter`.**
 - Feature folders: `Auth` (incl. `Auth/OIDC`: OIDC login, see below), `Account`, `Admin`, `Catalog` (local cache
   of TMDB titles/episodes), `Tracking` (watches, ratings, comments, continue watching, history, library, stats,
-  search), `Import` (Netflix CSV, film list, `MatchingWorker`), `Availability` („Später ansehen“ list, streaming services, TMDB
+  search), `Import` (Netflix CSV, standard CSV and export files, `MatchingWorker`), `Export`, `Availability` („Später ansehen“ list, streaming services, TMDB
   watch providers, availability notices), `Mail`, `Notify` (daily run schedule, new-episode
   notices, KNot webhook, per-user channel), `TMDB`, `Web`, `API`, `Config` (`AppConfig`, `CalendarDay`, storage
   accessors).
 
 ### Auth and security rules
-- Web: Fluent sessions (cookie `watchswifty_session`), `User.sessionAuthenticator()` + `AuthRedirectMiddleware`;
+- Web: Fluent sessions (cookie `watchswifty_session`), `routes.sessioned` + `AuthRedirectMiddleware`;
   admin-only routes use `RequireAdminMiddleware`.
 - API: bearer tokens `ws_…` only (session cookies are ignored). `APIContextMiddleware` resolves the token and puts
   request + user into the `@TaskLocal` `APIContext`; handlers call `APIContext.requireUser()` / `requireAdmin()`.
@@ -133,6 +144,7 @@ Spec `2026-11-11-notifications-design.md`.
   as `tmdb:`, `releases:`, `mail:`, `oidc:`, `webhook:` (`Support/Fake*.swift`).
 - OIDC tests: `withTestApp(config: .testingOIDC, oidc: FakeOIDCProvider())`, `oidcFlow`/`browserGet`/`browserPost`/
   `newAccountPage`/`linkOIDC` (`Support/OIDCFlow.swift`), `OIDCTestKeys` + `FakeOIDCTransport` for token/provider tests.
+- Tests run in German; `withTestApp(config: .testingEnglish)` gives an English server (`en-US`).
 - Helpers: `createUser`, `login` (real login form, returns headers with session cookie + same Origin),
   `HTTPHeaders.sameOrigin` / `.htmx` for state-changing web requests, `apiToken` + `HTTPHeaders.bearer` for the API,
   `seedSeries` / `seedMovie` / `episode` in `Support/Seed.swift`, `FakeTMDBClient` (records `calls`, can inject

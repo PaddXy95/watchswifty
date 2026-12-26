@@ -50,14 +50,23 @@ struct OIDCSettingsInput: Content {
 
 /// Reads and writes the OIDC settings; every change reloads `LoginSettingsStore`, so it applies at once.
 struct OIDCSettingsService {
-    static let issuerMessage = "Issuer: vollständige Adresse des Providers, z. B. https://auth.example.de/application/o/watchswifty/"
-    static let clientIDMessage = "Bitte die Client-ID angeben."
-    static let secretMissingMessage = "Bitte das Client-Secret angeben."
-    static let secretReentryMessage = "Bitte das Client-Secret neu eingeben – Issuer oder Client-ID wurden geändert."
-    static let nameMessage = "Der Anzeigename darf höchstens 40 Zeichen haben."
-    static let needsOIDCMessage = "Erst OIDC einrichten."
-    static let deleteNeedsPasswordLoginMessage = "Erst den Passwort-Login einschalten."
-    static let forcedMessage = "PASSWORD_LOGIN=true ist gesetzt – der Passwort-Login bleibt an, bis die Variable entfernt ist."
+    static var issuerMessage: String {
+        loc("Issuer: vollständige Adresse des Providers, z. B. https://auth.example.de/application/o/watchswifty/",
+            "Issuer: full address of the provider, e.g. https://auth.example.com/application/o/watchswifty/")
+    }
+    static var clientIDMessage: String { loc("Bitte die Client-ID angeben.", "Please enter the client ID.") }
+    static var secretMissingMessage: String { loc("Bitte das Client-Secret angeben.", "Please enter the client secret.") }
+    static var secretReentryMessage: String {
+        loc("Bitte das Client-Secret neu eingeben – Issuer oder Client-ID wurden geändert.",
+            "Please enter the client secret again – issuer or client ID were changed.")
+    }
+    static var nameMessage: String { loc("Der Anzeigename darf höchstens 40 Zeichen haben.", "The display name must have at most 40 characters.") }
+    static var needsOIDCMessage: String { loc("Erst OIDC einrichten.", "Set up OIDC first.") }
+    static var deleteNeedsPasswordLoginMessage: String { loc("Erst den Passwort-Login einschalten.", "Turn on password sign-in first.") }
+    static var forcedMessage: String {
+        loc("PASSWORD_LOGIN=true ist gesetzt – der Passwort-Login bleibt an, bis die Variable entfernt ist.",
+            "PASSWORD_LOGIN=true is set – password sign-in stays on until the variable is removed.")
+    }
 
     let db: any Database
     let cipher: TokenCipher
@@ -105,7 +114,8 @@ struct OIDCSettingsService {
         if !enabled {
             guard !forced else { throw APIError.validation(Self.forcedMessage) }
             guard actingUser.isLinked(settings.config) else {
-                throw APIError.validation("Verknüpfe zuerst dein eigenes Konto mit \(settings.displayName) (unter Konto) – sonst sperrst du dich aus.")
+                throw APIError.validation(loc("Verknüpfe zuerst dein eigenes Konto mit \(settings.displayName) (unter Konto) – sonst sperrst du dich aus.",
+                                              "First link your own account with \(settings.displayName) (under Account) – otherwise you lock yourself out."))
             }
         }
         settings.passwordLogin = enabled
@@ -137,7 +147,7 @@ struct OIDCSettingsService {
     ///   - input: The form or API input.
     ///   - stored: The current settings, for keeping the secret.
     /// - Returns: The settings with `passwordLogin` at its default.
-    /// - Throws: `APIError.validation` with the matching German message.
+    /// - Throws: `APIError.validation` with the matching localized message.
     private static func validated(_ input: OIDCSettingsInput, stored: OIDCSettings?) throws -> OIDCSettings {
         let name = input.displayName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard name.count <= 40 else { throw APIError.validation(nameMessage) }

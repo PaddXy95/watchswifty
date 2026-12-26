@@ -20,7 +20,7 @@ struct SiteFooter: HTML {
                     }
                     if let updateVersion {
                         " · "
-                        a(.href("/admin/system?open=updates"), .class("update-hint")) { "Update auf v\(updateVersion) verfügbar" }
+                        a(.href("/admin/system?open=updates"), .class("update-hint")) { loc("Update auf v\(updateVersion) verfügbar", "Update to v\(updateVersion) available") }
                     }
                 }
             }
@@ -37,8 +37,8 @@ struct SiteFooter: HTML {
                     img(.src("/img/tmdb-logo.svg"), .alt("TMDB"), .class("tmdb-logo"))
                 }
                 span {
-                    "Diese Anwendung verwendet TMDB und die TMDB-APIs, ist aber nicht von TMDB unterstützt, zertifiziert oder "
-                    "anderweitig genehmigt."
+                    loc("Diese Anwendung verwendet TMDB und die TMDB-APIs, ist aber nicht von TMDB unterstützt, zertifiziert oder anderweitig genehmigt.",
+                        "This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.")
                 }
             }
         }

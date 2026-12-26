@@ -10,8 +10,8 @@ struct DeviceNoticeService {
     let notifications: NotificationService
     let logger: Logger
 
-    /// Sends the „Neues Gerät verbunden“ (new device connected) notice to the user's active channel; failures are
-    /// logged.
+    /// Sends the „Neues Gerät verbunden“ (new device connected) notice to the user's active channel; the
+    /// result is logged.
     /// - Parameters:
     ///   - userID: The account that got the device token.
     ///   - deviceName: The device name the app sent.
@@ -25,10 +25,12 @@ struct DeviceNoticeService {
             let link = try await notifications.baseURL().map { "\($0)/account" }
             try await notifications.send(NotificationTexts.newDevice(username: user.username, device: deviceName, at: now, link: link),
                                          to: user)
+            logger.info(.loc("Geräte-Hinweis an \(who) verschickt", "Device notice sent to \(who)"))
         } catch let error as NotifyError {
-            logger.warning("Geräte-Hinweis für \(who) fehlgeschlagen: \(error.message)")
+            logger.warning(.loc("Geräte-Hinweis für \(who) fehlgeschlagen: \(error.message)", "Device notice for \(who) failed: \(error.message)"))
         } catch {
-            logger.warning("Geräte-Hinweis für \(who) fehlgeschlagen: \(String(describing: type(of: error)))")
+            logger.warning(.loc("Geräte-Hinweis für \(who) fehlgeschlagen: \(String(describing: type(of: error)))",
+                               "Device notice for \(who) failed: \(String(describing: type(of: error)))"))
         }
     }
 }

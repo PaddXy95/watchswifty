@@ -32,7 +32,7 @@ struct SSOLinkResult: Equatable, Sendable {
     let emailHint: String?
     /// The link to pass on, when it was not mailed.
     let url: String?
-    /// German reason why sending the mail failed, if it did.
+    /// Localized reason why sending the mail failed, if it did.
     let mailError: String?
 }
 
@@ -41,13 +41,19 @@ struct SSOLinkResult: Equatable, Sendable {
 /// over another admin's sign-in need an `AdminConfirmation`, so it cannot do so through a peer admin either.
 struct UserAdminService {
     /// Error text when a new account gets neither a start password nor an invitation address.
-    static let neitherMessage = "Bitte ein Startpasswort oder eine E-Mail-Adresse für die Einladung angeben."
+    static var neitherMessage: String {
+        loc("Bitte ein Startpasswort oder eine E-Mail-Adresse für die Einladung angeben.",
+            "Please enter an initial password or an e-mail address for the invitation.")
+    }
     /// Error text when an invitation is requested but mail is not set up.
-    static let inviteNeedsMailMessage = "Einladungen gehen erst, wenn der Mail-Versand unter Admin → System eingerichtet ist."
+    static var inviteNeedsMailMessage: String {
+        loc("Einladungen gehen erst, wenn der Mail-Versand unter Admin → System eingerichtet ist.",
+            "Invitations only work once mail is set up under Admin → System.")
+    }
     /// Error text when inviting an account that already has a password.
-    static let hasPasswordMessage = "Das Konto hat schon ein Passwort."
+    static var hasPasswordMessage: String { loc("Das Konto hat schon ein Passwort.", "The account already has a password.") }
     /// Error text when an account has no readable e-mail address to invite.
-    static let noAddressMessage = "Für dieses Konto ist keine lesbare E-Mail-Adresse hinterlegt."
+    static var noAddressMessage: String { loc("Für dieses Konto ist keine lesbare E-Mail-Adresse hinterlegt.", "This account has no readable e-mail address.") }
 
     let db: any Database
     let hasher: AsyncPasswordHasher
@@ -58,6 +64,8 @@ struct UserAdminService {
     var oidc: OIDCConfig? = nil
     /// Whether password login is enabled.
     var passwordLogin = true
+    /// Country new accounts start with (``AppConfig/defaultRegion``).
+    var defaultRegion = "DE"
 
     /// Lists all accounts sorted by username.
     /// - Returns: One row per user with masked address and invitation status.
@@ -102,7 +110,8 @@ struct UserAdminService {
         guard let oidc else { throw APIError.notFound }
         guard id != inviter.id else { throw APIError.selfAction }
         let user = try await target(id)
-        guard !user.isLinked(oidc) else { throw APIError.validation("Das Konto ist schon mit \(oidc.displayName) verknüpft.") }
+        guard !user.isLinked(oidc) else { throw APIError.validation(loc("Das Konto ist schon mit \(oidc.displayName) verknüpft.",
+            "The account is already linked with \(oidc.displayName).")) }
         if user.isAdmin { try await requireConfirmation(by: inviter, confirmation) }
         let now = Date.now
         let token = try await OIDCLinkTokenService(db: db).issue(userID: try user.requireID(), lifetime: OIDCLinkTokenService.adminLifetime,
@@ -129,7 +138,7 @@ struct UserAdminService {
     ///   - isAdmin: Whether the account gets admin rights (needs an `AdminConfirmation`).
     ///   - inviter: The admin creating the account.
     ///   - confirmation: Proof of presence, checked when `isAdmin` is set.
-    /// - Returns: The new user and, if the invitation mail failed, the German reason.
+    /// - Returns: The new user and, if the invitation mail failed, the localized reason.
     /// - Throws: `APIError.validation` for invalid or duplicate input, `APIError.passwordLoginDisabled` for a start
     ///   password while password login is off, `APIError.mailNotConfigured` for an invitation without mail set up, a
     ///   confirmation error from `requireConfirmation(by:_:)` when `isAdmin` is set.
@@ -140,7 +149,7 @@ struct UserAdminService {
         if let error = AccountValidation.usernameError(username) { throw APIError.validation(error) }
         let password = rawPassword.flatMap { $0.isEmpty ? nil : $0 }
         if password != nil, !passwordLogin {
-            throw APIError.passwordLoginDisabled("Der Passwort-Login ist abgeschaltet – nur Einladungen.")
+            throw APIError.passwordLoginDisabled(loc("Der Passwort-Login ist abgeschaltet – nur Einladungen.", "Password sign-in is off – invitations only."))
         }
         if let password, let error = AccountValidation.passwordError(password) { throw APIError.validation(error) }
         var address: String?
@@ -161,6 +170,7 @@ struct UserAdminService {
         var hash = User.noPasswordHash
         if let password { hash = try await hasher.hash(password) }
         let user = User(username: username, passwordHash: hash, isAdmin: isAdmin)
+        user.watchRegion = defaultRegion
         user.email = try address.map { try cipher.seal($0) }
         try await user.save(on: db)
 
@@ -185,7 +195,8 @@ struct UserAdminService {
         let user = try await target(id)
         guard !user.hasPassword else { throw APIError.validation(Self.hasPasswordMessage) }
         if let oidc, user.isLinked(oidc) {
-            throw APIError.validation("Das Konto ist mit \(oidc.displayName) verknüpft – keine Einladung nötig.")
+            throw APIError.validation(loc("Das Konto ist mit \(oidc.displayName) verknüpft – keine Einladung nötig.",
+                                          "The account is linked with \(oidc.displayName) – no invitation needed."))
         }
         guard let settings = try await mail.settings.state().settings else { throw APIError.mailNotConfigured(Self.inviteNeedsMailMessage) }
         guard let address = user.emailState(cipher).address else { throw APIError.validation(Self.noAddressMessage) }
@@ -288,7 +299,7 @@ extension Application {
     /// A user admin service for background code, using the current login settings.
     var userAdmin: UserAdminService {
         UserAdminService(db: db, hasher: password.async, cipher: tokenCipher, mail: mail, oidc: loginSettings.current.oidc,
-                         passwordLogin: loginSettings.current.passwordLogin)
+                         passwordLogin: loginSettings.current.passwordLogin, defaultRegion: appConfig.defaultRegion)
     }
 }
 
@@ -296,6 +307,7 @@ extension Request {
     /// A user admin service for this request, using the current login settings.
     var userAdmin: UserAdminService {
         UserAdminService(db: db, hasher: password.async, cipher: application.tokenCipher, mail: mail,
-                         oidc: application.loginSettings.current.oidc, passwordLogin: application.loginSettings.current.passwordLogin)
+                         oidc: application.loginSettings.current.oidc, passwordLogin: application.loginSettings.current.passwordLogin,
+                         defaultRegion: application.appConfig.defaultRegion)
     }
 }
