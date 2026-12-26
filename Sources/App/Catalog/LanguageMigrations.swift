@@ -16,3 +16,16 @@ struct AddTitleLanguage: AsyncMigration {
         try await database.schema(Title.schema).deleteField("language").update()
     }
 }
+
+/// Users without a choice keep Germany, the default until then; only accounts created later start with the country from
+/// `TMDB_LANGUAGE` (spec `2026-12-25-english-ui-design.md` §6).
+struct FreezeWatchRegion: AsyncMigration {
+    /// On SQL databases, sets `watch_region` of users without one to `DE`.
+    func prepare(on database: any Database) async throws {
+        guard let sql = database as? any SQLDatabase else { return }
+        try await sql.raw("UPDATE users SET watch_region = 'DE' WHERE watch_region IS NULL").run()
+    }
+
+    /// Nothing to undo: `DE` means the same as no choice.
+    func revert(on database: any Database) async throws {}
+}

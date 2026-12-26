@@ -37,6 +37,7 @@ func bootstrapAdmin(config: AppConfig, login: LoginSettings, db: any Database, l
         return
     }
     let admin = User(username: User.normalize(username), passwordHash: try hasher.hash(password), isAdmin: true)
+    admin.watchRegion = config.defaultRegion
     try await admin.save(on: db)
     logger.info(.loc("Admin \(admin.username) angelegt.", "Admin \(admin.username) created."))
 }

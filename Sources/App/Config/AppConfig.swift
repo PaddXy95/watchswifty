@@ -101,6 +101,14 @@ struct AppConfig: Sendable {
     /// The language of UI, mails and log.
     var language: AppLanguage { AppLanguage(tmdbLanguage: tmdbLanguage) }
 
+    /// Country new accounts start with for streaming availability: the one in `TMDB_LANGUAGE` (`de-AT` → `AT`),
+    /// without one `DE` for German and `US` for every other language.
+    var defaultRegion: String {
+        let country = tmdbLanguage.split(whereSeparator: { $0 == "-" || $0 == "_" }).dropFirst().map(String.init)
+            .first { $0.count == 2 && $0.allSatisfy { $0.isASCII && $0.isLetter } }
+        return country?.uppercased() ?? (language == .german ? "DE" : "US")
+    }
+
     /// Configuration for tests: in-memory SQLite, bcrypt cost 4, no login delay, background jobs off and today pinned
     /// to `2026-11-07`.
     static var testing: AppConfig {

@@ -19,6 +19,12 @@ struct AppLanguageTests {
         #expect(try AppConfig.fromEnvironment(["TMDB_LANGUAGE": " en "]).language == .english)
     }
 
+    @Test(arguments: [("en-US", "US"), ("de-AT", "AT"), ("en-gb", "GB"), ("zh-Hant-TW", "TW"), ("de", "DE"), ("en", "US"), ("fr", "US"),
+                      ("es-419", "US"), ("de-DE", "DE")])
+    func defaultRegionFromTheTag(tag: String, region: String) throws {
+        #expect(try AppConfig.fromEnvironment(["TMDB_LANGUAGE": tag]).defaultRegion == region)
+    }
+
     @Test func locEvaluatesOnlyOneSide() {
         var unused = 0
         func count(_ text: String) -> String { unused += 1; return text }

@@ -9,6 +9,8 @@ struct OIDCLoginService {
     let oidc: OIDCConfig
     let passwordLogin: Bool
     let lock: AsyncMutex
+    /// Country new accounts start with (``AppConfig/defaultRegion``).
+    var defaultRegion = "DE"
 
     /// The account linked with this identity (issuer compared without a trailing slash).
     /// - Parameter identity: The verified identity.
@@ -40,6 +42,7 @@ struct OIDCLoginService {
             }
             let isFirst = try await User.query(on: db).count() == 0
             let user = User(username: username, passwordHash: User.noPasswordHash, isAdmin: isFirst)
+            user.watchRegion = defaultRegion
             user.oidcIssuer = identity.issuer
             user.oidcSubject = identity.subject
             if let address = identity.email.flatMap(EmailAddress.normalize) { user.email = try cipher.seal(address) }
@@ -178,7 +181,8 @@ extension Request {
         get throws {
             guard let oidc = application.loginSettings.current.oidc else { throw Abort(.notFound) }
             return OIDCLoginService(db: db, cipher: application.tokenCipher, oidc: oidc,
-                                    passwordLogin: application.loginSettings.current.passwordLogin, lock: application.oidcIdentityLock)
+                                    passwordLogin: application.loginSettings.current.passwordLogin, lock: application.oidcIdentityLock,
+                                    defaultRegion: application.appConfig.defaultRegion)
         }
     }
 }

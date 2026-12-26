@@ -64,6 +64,8 @@ struct UserAdminService {
     var oidc: OIDCConfig? = nil
     /// Whether password login is enabled.
     var passwordLogin = true
+    /// Country new accounts start with (``AppConfig/defaultRegion``).
+    var defaultRegion = "DE"
 
     /// Lists all accounts sorted by username.
     /// - Returns: One row per user with masked address and invitation status.
@@ -168,6 +170,7 @@ struct UserAdminService {
         var hash = User.noPasswordHash
         if let password { hash = try await hasher.hash(password) }
         let user = User(username: username, passwordHash: hash, isAdmin: isAdmin)
+        user.watchRegion = defaultRegion
         user.email = try address.map { try cipher.seal($0) }
         try await user.save(on: db)
 
@@ -296,7 +299,7 @@ extension Application {
     /// A user admin service for background code, using the current login settings.
     var userAdmin: UserAdminService {
         UserAdminService(db: db, hasher: password.async, cipher: tokenCipher, mail: mail, oidc: loginSettings.current.oidc,
-                         passwordLogin: loginSettings.current.passwordLogin)
+                         passwordLogin: loginSettings.current.passwordLogin, defaultRegion: appConfig.defaultRegion)
     }
 }
 
@@ -304,6 +307,7 @@ extension Request {
     /// A user admin service for this request, using the current login settings.
     var userAdmin: UserAdminService {
         UserAdminService(db: db, hasher: password.async, cipher: application.tokenCipher, mail: mail,
-                         oidc: application.loginSettings.current.oidc, passwordLogin: application.loginSettings.current.passwordLogin)
+                         oidc: application.loginSettings.current.oidc, passwordLogin: application.loginSettings.current.passwordLogin,
+                         defaultRegion: application.appConfig.defaultRegion)
     }
 }
