@@ -25,37 +25,37 @@ struct ImportProgress: HTML {
             .custom(name: "hx-trigger", value: isRunning ? "every 2s, importChanged from:body" : "importChanged from:body"),
             .hx.swap(.outerHTML)) {
             if isRunning {
-                p(.class("notice")) { "Zuordnung läuft … (\(pendingRows) Zeilen ausstehend)" }
+                p(.class("notice")) { loc("Zuordnung läuft … (\(pendingRows) Zeilen ausstehend)", "Matching … (\(countLabel(pendingRows, "row", "rows")) pending)") }
             }
             if finished && !isRunning {
                 p(.class("notice")) {
-                    "Zuordnung abgeschlossen. "
-                    a(.href("/import")) { "Seite aktualisieren" }
+                    loc("Zuordnung abgeschlossen. ", "Matching finished. ")
+                    a(.href("/import")) { loc("Seite aktualisieren", "Reload page") }
                 }
             }
             if waitingForReview > 0 {
-                p { "\(waitingForReview) Zeilen warten auf Prüfung" }
+                p { loc("\(waitingForReview) Zeilen warten auf Prüfung", "\(countLabel(waitingForReview, "row is", "rows are")) waiting for review") }
             }
             if let lastError {
                 p(.class("error")) { lastError }
             }
             if !isRunning && (lastError != nil || pendingRows > 0) {
-                button(.hx.post("/import/retry"), .hx.target("#import-progress"), .hx.swap(.outerHTML)) { "Erneut versuchen" }
+                button(.hx.post("/import/retry"), .hx.target("#import-progress"), .hx.swap(.outerHTML)) { loc("Erneut versuchen", "Try again") }
             }
         }
     }
 }
 
-/// German label of a mapping status, shown as the badge in the mapping list.
+/// Label of a mapping status, shown as the badge in the mapping list.
 /// - Parameter status: The mapping status.
 /// - Returns: E.g. „automatisch“ (automatic) or „zu prüfen“ (to review).
 func mappingStatusLabel(_ status: MappingStatus) -> String {
     switch status {
-    case .auto: "automatisch"
-    case .confirmed: "bestätigt"
-    case .ignored: "ignoriert"
-    case .pending: "ausstehend"
-    case .review: "zu prüfen"
+    case .auto: loc("automatisch", "automatic")
+    case .confirmed: loc("bestätigt", "confirmed")
+    case .ignored: loc("ignoriert", "ignored")
+    case .pending: loc("ausstehend", "pending")
+    case .review: loc("zu prüfen", "to review")
     }
 }
 
@@ -75,7 +75,7 @@ struct CandidateList: HTML {
     var body: some HTML {
         div(.class("candidates")) {
             if results.isEmpty {
-                p(.class("muted")) { "Keine Treffer." }
+                p(.class("muted")) { loc("Keine Treffer.", "No results.") }
             }
             for result in results {
                 CandidateRow(result: result, popoverID: CandidateRow.newPopoverID(),
@@ -110,7 +110,7 @@ struct CandidateRow: HTML {
         div(.class("candidate")) {
             if result.posterPath != nil {
                 button(.type(.button), .class("poster-button"), .custom(name: "popovertarget", value: popoverID),
-                       .custom(name: "aria-label", value: "Poster von \(result.name) vergrößern")) {
+                       .custom(name: "aria-label", value: loc("Poster von \(result.name) vergrößern", "Enlarge the poster of \(result.name)"))) {
                     Poster(path: result.posterPath, alt: result.name, displayWidth: 40)
                 }
                 div(.id(popoverID), .custom(name: "popover", value: ""), .class("poster-popover")) {
@@ -125,7 +125,7 @@ struct CandidateRow: HTML {
             }
             a(.href("https://www.themoviedb.org/\(result.kind.rawValue)/\(result.id)"), .target(.blank),
               .custom(name: "rel", value: "noopener noreferrer"), .class("candidate-link")) { "TMDB ↗" }
-            button(.class("primary"), .hx.post(acceptURL), .hx.vals(vals), .hx.target(target), .hx.swap(.outerHTML)) { "Übernehmen" }
+            button(.class("primary"), .hx.post(acceptURL), .hx.vals(vals), .hx.target(target), .hx.swap(.outerHTML)) { loc("Übernehmen", "Accept") }
         }
     }
 }
@@ -144,8 +144,8 @@ struct CandidateSearch: HTML {
 
     var body: some HTML {
         let resultsID = "\(mode)-candidates-\(mappingID.uuidString)"
-        input(.type(.search), .name("q"), .custom(name: "placeholder", value: "Bei TMDB suchen"),
-              .custom(name: "aria-label", value: "Bei TMDB suchen"),
+        input(.type(.search), .name("q"), .custom(name: "placeholder", value: loc("Bei TMDB suchen", "Search TMDB")),
+              .custom(name: "aria-label", value: loc("Bei TMDB suchen", "Search TMDB")),
               .hx.get("/import/mappings/\(mappingID.uuidString)/search?mode=\(mode)"),
               .custom(name: "hx-trigger", value: "input changed delay:300ms, search"), .hx.target("#\(resultsID)"))
         div(.id(resultsID)) {}
@@ -183,8 +183,9 @@ struct ReviewItem {
     /// „gesehen am 06.11.2026“ or „gesehen 02.03.2025 – 06.11.2026“.
     var watchedText: String {
         firstDay == lastDay
-            ? "gesehen am \(CalendarDay.display(lastDay))"
-            : "gesehen \(CalendarDay.display(firstDay)) – \(CalendarDay.display(lastDay))"
+            ? loc("gesehen am \(CalendarDay.display(lastDay))", "watched on \(CalendarDay.display(lastDay))")
+            : loc("gesehen \(CalendarDay.display(firstDay)) – \(CalendarDay.display(lastDay))",
+                  "watched \(CalendarDay.display(firstDay)) – \(CalendarDay.display(lastDay))")
     }
 }
 
@@ -200,27 +201,28 @@ struct MappingReviewItem: HTML {
             div(.class("card-body")) {
                 h3 { item.mapping.netflixName }
                 p(.class("muted")) {
-                    "\(item.rowCount) Zeilen · \(item.mapping.titleKind == .tv ? "Serie" : "Film")"
+                    loc("\(item.rowCount) Zeilen · \(item.mapping.titleKind == .tv ? "Serie" : "Film")",
+                        "\(countLabel(item.rowCount, "row", "rows")) · \(item.mapping.titleKind == .tv ? "Series" : "Movie")")
                     if !item.rows.isEmpty { " · \(item.watchedText)" }
                 }
                 if !item.rows.isEmpty {
                     details(.class("review-rows")) {
-                        summary { "Zeilen anzeigen" }
+                        summary { loc("Zeilen anzeigen", "Show rows") }
                         ul {
                             for row in item.shownRows { li { "\(row.rawTitle) · \(CalendarDay.display(row.watchedOn))" } }
                             if item.rowCount > item.shownRows.count {
-                                li(.class("muted")) { "… und \(item.rowCount - item.shownRows.count) weitere" }
+                                li(.class("muted")) { loc("… und \(item.rowCount - item.shownRows.count) weitere", "… and \(item.rowCount - item.shownRows.count) more") }
                             }
                         }
                     }
                 }
                 CandidateList(mappingID: id, results: item.mapping.candidateResults, action: "accept", target: "closest .mapping-review")
                 details {
-                    summary { "Eigene Suche" }
+                    summary { loc("Eigene Suche", "Search yourself") }
                     CandidateSearch(mappingID: id, mode: "accept", target: "closest .mapping-review")
                 }
                 button(.hx.post("/import/mappings/\(id.uuidString)/ignore"), .hx.target("closest .mapping-review"),
-                       .hx.swap(.outerHTML)) { "Ignorieren" }
+                       .hx.swap(.outerHTML)) { loc("Ignorieren", "Ignore") }
             }
         }
     }
@@ -252,10 +254,10 @@ struct UnmatchedRowItem: HTML {
                 if item.canAssign {
                     // Episode lists of long series are large: loaded only when needed.
                     span(.class("assign-slot")) {
-                        button(.hx.get("/import/rows/\(id)/options"), .hx.target("closest .assign-slot"), .hx.swap(.innerHTML)) { "Folge wählen" }
+                        button(.hx.get("/import/rows/\(id)/options"), .hx.target("closest .assign-slot"), .hx.swap(.innerHTML)) { loc("Folge wählen", "Choose episode") }
                     }
                 }
-                button(.hx.post("/import/rows/\(id)/ignore"), .hx.target("closest .unmatched-row"), .hx.swap(.outerHTML)) { "Ignorieren" }
+                button(.hx.post("/import/rows/\(id)/ignore"), .hx.target("closest .unmatched-row"), .hx.swap(.outerHTML)) { loc("Ignorieren", "Ignore") }
             }
         }
     }
@@ -278,12 +280,13 @@ struct MappingListItem: HTML {
             " "
             span(.class("badge")) { mappingStatusLabel(mapping.mappingStatus) }
             details(.class("mapping-change")) {
-                summary { "Ändern" }
+                summary { loc("Ändern", "Change") }
                 CandidateSearch(mappingID: id, mode: "change", target: "closest .mapping-item")
             }
             button(.hx.post("/import/mappings/\(id.uuidString)/reset"),
-                   .hx.confirm("Zuordnung zurücksetzen? Die daraus importierten Sichtungen werden gelöscht."),
-                   .hx.target("closest .mapping-item"), .hx.swap(.outerHTML)) { "Zurücksetzen" }
+                   .hx.confirm(loc("Zuordnung zurücksetzen? Die daraus importierten Sichtungen werden gelöscht.",
+                                   "Reset this match? The viewings imported from it will be deleted.")),
+                   .hx.target("closest .mapping-item"), .hx.swap(.outerHTML)) { loc("Zurücksetzen", "Reset") }
         }
     }
 }
@@ -300,16 +303,16 @@ struct AssignForm: HTML {
     var body: some HTML {
         form(.class("inline-form"), .hx.post("/import/rows/\(rowID.uuidString)/assign"), .hx.target("closest .unmatched-row"),
              .hx.swap(.outerHTML)) {
-            select(.name("episodeID"), .custom(name: "aria-label", value: "Folge auswählen")) {
+            select(.name("episodeID"), .custom(name: "aria-label", value: loc("Folge auswählen", "Select episode"))) {
                 for (season, seasonEpisodes) in Dictionary(grouping: episodes, by: \.season).sorted(by: { $0.key < $1.key }) {
-                    optgroup(.custom(name: "label", value: season == 0 ? "Specials" : "Staffel \(season)")) {
+                    optgroup(.custom(name: "label", value: season == 0 ? "Specials" : loc("Staffel \(season)", "Season \(season)"))) {
                         for episode in seasonEpisodes {
                             option(.value(episode.id!.uuidString)) { "\(episode.code) · \(episode.name)" }
                         }
                     }
                 }
             }
-            button(.type(.submit)) { "Zuordnen" }
+            button(.type(.submit)) { loc("Zuordnen", "Assign") }
         }
     }
 }

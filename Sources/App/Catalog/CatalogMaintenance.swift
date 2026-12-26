@@ -94,10 +94,12 @@ func usesTitle(userID: UUID, title: Title, on db: any Database) async throws -> 
 
 /// One maintenance pass (part of the daily TMDB pass).
 ///
-/// Stale titles (never refreshed, or last refreshed more than 60 days ago) are handled oldest first:
-/// - titles nobody uses (see ``titleUsers(on:)``) are deleted with their episodes;
+/// Stale titles (never refreshed, last refreshed more than 60 days ago, or in another language than the server's) are
+/// handled oldest first:
+/// - titles nobody uses (see ``titleUsers(on:)``) are deleted with their episodes, but not for their language alone;
 /// - titles with at least one user who has a TMDB token are re-fetched with one of those users' tokens (never a
-///   stranger's), at most `refreshLimit` per pass;
+///   stranger's), at most `refreshLimit` attempts per pass, failed ones included; a token TMDB rejects is tried once per
+///   pass and costs no attempt;
 /// - titles whose users have no token keep their data until 180 days without a refresh, then their TMDB texts are
 ///   cleared.
 ///
@@ -110,7 +112,7 @@ func usesTitle(userID: UUID, title: Title, on db: any Database) async throws -> 
 ///   - cipher: Decrypts the users' stored TMDB tokens.
 ///   - logger: Receives deleted and cleared titles, warnings and errors.
 ///   - now: The reference time for the age limits.
-///   - refreshLimit: Maximum number of TMDB refreshes in this pass.
+///   - refreshLimit: Maximum number of titles this pass tries to load from TMDB.
 /// - Returns: What the pass refreshed, deleted and cleared.
 func maintainCatalog(db: any Database, provider: TMDBProvider, cipher: TokenCipher, logger: Logger, now: Date = .now,
                      refreshLimit: Int = CatalogMaintenance.refreshesPerPass) async -> MaintenanceResult {
@@ -119,7 +121,10 @@ func maintainCatalog(db: any Database, provider: TMDBProvider, cipher: TokenCiph
         let cutoff = now.addingTimeInterval(-CatalogMaintenance.maxAge)
         let hardCutoff = now.addingTimeInterval(-CatalogMaintenance.hardLimit)
         let stale = try await Title.query(on: db)
-            .group(.or) { $0.filter(\.$refreshedAt == nil).filter(\.$refreshedAt < cutoff) }
+            .group(.or) { due in
+                due.filter(\.$refreshedAt == nil).filter(\.$refreshedAt < cutoff)
+                if let language = provider.catalogLanguage { due.filter(\.$language != language) }
+            }
             .sort(\.$refreshedAt, .ascending).all()
         if !stale.isEmpty {
             let users = try await titleUsers(on: db)
@@ -127,34 +132,48 @@ func maintainCatalog(db: any Database, provider: TMDBProvider, cipher: TokenCiph
                 user.id.flatMap { id in cipher.open(user.tmdbToken).map { (id, $0) } }
             }, uniquingKeysWith: { a, _ in a })
 
+            var attempts = 0
+            var rejected: Set<String> = []
             for title in stale {
                 guard let titleID = title.id else { continue }
                 let owners = users[titleID] ?? []
                 if owners.isEmpty {
+                    // Only age deletes a title; one that is merely in another language stays.
+                    guard (title.refreshedAt ?? .distantPast) < cutoff else { continue }
                     try await Episode.query(on: db).filter(\.$title.$id == titleID).delete()
                     try await title.delete(on: db)
                     result.deleted += 1
-                    logger.info("TMDB-Cache: \(title.titleKind.logName) „\(title.name)“ gelöscht (von niemandem mehr genutzt)")
+                    logger.info(.loc("TMDB-Cache: \(title.titleKind.logName) „\(title.name)“ gelöscht (von niemandem mehr genutzt)",
+                                    "TMDB cache: \(title.titleKind.logName) “\(title.name)” deleted (no longer used by anyone)"))
                     continue
                 }
                 // Only the tokens of those who use the title, never a stranger's; the next one when TMDB rejects one.
                 let ownerTokens = owners.sorted(by: { $0.uuidString < $1.uuidString }).compactMap { tokens[$0] }
                 if !ownerTokens.isEmpty {
-                    guard result.refreshed < refreshLimit else { continue }
+                    let usable = ownerTokens.filter { !rejected.contains($0) }
+                    guard attempts < refreshLimit, !usable.isEmpty else { continue }
                     do {
-                        if try await withAcceptedToken(ownerTokens, {
-                            try await CatalogService(db: db, tmdb: provider.make($0)).refresh(title, now: now)
+                        attempts += 1
+                        if try await withAcceptedToken(usable, { token in
+                            do {
+                                try await CatalogService(db: db, tmdb: provider.make(token)).refresh(title, now: now)
+                            } catch TMDBError.unauthorized {
+                                rejected.insert(token)
+                                throw TMDBError.unauthorized
+                            }
                         }) {
                             result.refreshed += 1
                         }
                     } catch {
-                        logger.warning("TMDB-Cache: \(title.name) nicht aktualisiert: \(error)")
+                        if case TMDBError.unauthorized = error { attempts -= 1 }
+                        logger.warning(.loc("TMDB-Cache: \(title.name) nicht aktualisiert: \(error)", "TMDB cache: \(title.name) not refreshed: \(error)"))
                     }
                     continue
                 }
                 if (title.refreshedAt ?? .distantPast) < hardCutoff, try await clearTMDBTexts(title, on: db) {
                     result.cleared += 1
-                    logger.info("TMDB-Cache: Texte von „\(title.name)“ geleert (180 Tage nicht aktualisiert)")
+                    logger.info(.loc("TMDB-Cache: Texte von „\(title.name)“ geleert (180 Tage nicht aktualisiert)",
+                                    "TMDB cache: texts of “\(title.name)” cleared (not refreshed for 180 days)"))
                 }
             }
         }
@@ -173,7 +192,7 @@ func maintainCatalog(db: any Database, provider: TMDBProvider, cipher: TokenCiph
             result.candidatesCleared += 1
         }
     } catch {
-        logger.error("TMDB-Cache-Pflege fehlgeschlagen: \(error)")
+        logger.error(.loc("TMDB-Cache-Pflege fehlgeschlagen: \(error)", "TMDB cache maintenance failed: \(error)"))
     }
     return result
 }

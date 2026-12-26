@@ -101,13 +101,4 @@ enum CalendarDay {
         guard let date = date(iso), let result = calendar(utc).date(byAdding: components, to: date) else { return iso }
         return today(now: result, timeZone: utc)
     }
-
-    /// The German display form `dd.MM.yyyy` of an ISO day.
-    /// - Parameter iso: The ISO day.
-    /// - Returns: The display text; other input unchanged.
-    static func display(_ iso: String) -> String {
-        let parts = iso.split(separator: "-")
-        guard parts.count == 3 else { return iso }
-        return "\(parts[2]).\(parts[1]).\(parts[0])"
-    }
 }

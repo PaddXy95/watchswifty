@@ -23,7 +23,7 @@ struct TokenCipher: Sendable {
     /// - Throws: `ConfigError.invalid` when the sealed box has no combined form, or a CryptoKit error.
     func seal(_ token: String) throws -> String {
         guard let combined = try AES.GCM.seal(Data(token.utf8), using: key).combined else {
-            throw ConfigError.invalid("Token konnte nicht verschlüsselt werden.")
+            throw ConfigError.invalid(loc("Token konnte nicht verschlüsselt werden.", "The token could not be encrypted."))
         }
         return Self.prefix + combined.base64EncodedString()
     }
@@ -60,7 +60,7 @@ enum TokenKeyLoader {
         }
         if let file {
             guard let contents = FileManager.default.contents(atPath: file), let text = String(data: contents, encoding: .utf8) else {
-                throw ConfigError.invalid("TOKEN_KEY_FILE: Datei \(file) nicht lesbar.")
+                throw ConfigError.invalid(loc("TOKEN_KEY_FILE: Datei \(file) nicht lesbar.", "TOKEN_KEY_FILE: file \(file) is not readable."))
             }
             return try decode(text, source: "TOKEN_KEY_FILE")
         }
@@ -74,9 +74,11 @@ enum TokenKeyLoader {
         let generated = SymmetricKey(size: .bits256)
         let encoded = generated.withUnsafeBytes { Data($0) }.base64EncodedString() + "\n"
         guard FileManager.default.createFile(atPath: path, contents: Data(encoded.utf8), attributes: [.posixPermissions: 0o600]) else {
-            throw ConfigError.invalid("Schlüsseldatei \(path) konnte nicht angelegt werden – TOKEN_KEY setzen.")
+            throw ConfigError.invalid(loc("Schlüsseldatei \(path) konnte nicht angelegt werden – TOKEN_KEY setzen.",
+                                          "Key file \(path) could not be created – set TOKEN_KEY."))
         }
-        logger.notice("TOKEN_KEY nicht gesetzt – Schlüssel für die TMDB-Tokens in \(path) erzeugt. Für besseren Schutz TOKEN_KEY setzen (siehe docs/configuration.md).")
+        logger.notice(.loc("TOKEN_KEY nicht gesetzt – Schlüssel für die TMDB-Tokens in \(path) erzeugt. Für besseren Schutz TOKEN_KEY setzen (siehe docs/configuration.md).",
+                          "TOKEN_KEY not set – created a key for the TMDB tokens in \(path). For better protection set TOKEN_KEY (see docs/configuration.md)."))
         return generated
     }
 
@@ -88,7 +90,8 @@ enum TokenKeyLoader {
     /// - Throws: `ConfigError.invalid` for invalid Base64 or a wrong length.
     private static func decode(_ text: String, source: String) throws -> SymmetricKey {
         guard let data = Data(base64Encoded: text.trimmingCharacters(in: .whitespacesAndNewlines)), data.count == 32 else {
-            throw ConfigError.invalid("\(source): erwartet 32 Byte als Base64 (z. B. `openssl rand -base64 32`).")
+            throw ConfigError.invalid(loc("\(source): erwartet 32 Byte als Base64 (z. B. `openssl rand -base64 32`).",
+                                          "\(source): expected 32 bytes as Base64 (e.g. `openssl rand -base64 32`)."))
         }
         return SymmetricKey(data: data)
     }

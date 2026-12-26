@@ -10,12 +10,12 @@ struct AuthController {
         var returnTo: String?
     }
 
-    static let failureMessage = "Benutzername oder Passwort falsch."
+    static var failureMessage: String { loc("Benutzername oder Passwort falsch.", "Wrong username or password.") }
 
     /// Registers the login and logout routes behind the session authenticator.
     /// - Parameter routes: The public routes builder.
     func register(on routes: any RoutesBuilder) {
-        let sessioned = routes.grouped(User.sessionAuthenticator())
+        let sessioned = routes.sessioned
         sessioned.get("login", use: loginPage)
         sessioned.post("login", use: login)
         sessioned.post("logout", use: logout)
@@ -35,7 +35,7 @@ struct AuthController {
     /// - Parameters:
     ///   - req: The request.
     ///   - status: The HTTP status.
-    ///   - error: The German error message to show, if any.
+    ///   - error: The localized error message to show, if any.
     ///   - username: Prefill for the username field.
     ///   - returnTo: The already validated return path, kept in the form.
     /// - Returns: The rendered login page.

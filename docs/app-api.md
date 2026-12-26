@@ -11,20 +11,22 @@ Apps sign in with the Authorization Code flow and PKCE; the app never sees the p
 
 1. The app opens in the system browser window
    `/api/auth/authorize?redirect_uri=dev.patmei.watchswifty:/auth&state=…&code_challenge=…&code_challenge_method=S256&device_name=…`.
-2. After signing in and „Verbinden“ (connect), the browser jumps to `dev.patmei.watchswifty:/auth?code=…&state=…`.
+2. After signing in and “Connect” (Verbinden), the browser jumps to `dev.patmei.watchswifty:/auth?code=…&state=…`.
 3. The app exchanges the code for a device token with `POST /api/v1/auth/token`.
 
 Calls then send the header `Authorization: Bearer ws_…`. Tokens are valid for 90 days; after that the app connects
-again. The API does not accept session cookies. Errors come as `{"code": …, "message": …}`.
+again. The API does not accept session cookies. Errors come as `{"code": …, "message": …}`. `message` is meant for
+people and is in the [language of the server](configuration.md#language), like the names of countries and the labels
+of watch links; `code` is the same in every language, so apps decide by `code` only.
 
 ## Managing devices
 
-Under **Konto → Geräte** (account → devices) users sign out apps or create a token for scripts or the API page (it is
+Under **Account → Devices** (Konto → Geräte) users sign out apps or create a token for scripts or the API page (it is
 shown only once). The API page does not remember a pasted token, so paste it again after reloading.
 
 Every newly connected app triggers a notice with the device name, the time and a link to sign it out. It goes out
-through the user's [notification](notifications.md) channel: by [mail](email.md) when mail is set up and the user has an
-address under **Konto**, or through the KNot webhook when they chose it.
+through the user's [notification](notifications.md) channel: by [mail](email.md) when mail is set up and the user has
+an address under **Account** (Konto), or through the KNot webhook when they chose it.
 
 ## Scope
 
@@ -37,8 +39,9 @@ Availability data (`/v1/{tv|movies}/{tmdbID}/availability`, `/v1/watch-later`) c
 apps that show it must name JustWatch as the source.
 
 Granting admin rights (`POST /v1/admin/users` with `isAdmin`, `PUT /v1/admin/users/{id}/admin`) and setting the
-password of, or a linking link for, another admin need the acting admin's current password as `currentPassword` in the
-request (`403 confirmationRequired` otherwise). Admins without a password do this in the browser (`403 confirmInBrowser`).
+password of, or an SSO link for, another admin need the acting admin's current password as `currentPassword` in the
+request (`403 confirmationRequired` otherwise). Admins without a password do this in the browser
+(`403 confirmInBrowser`).
 
 ## Swift client
 

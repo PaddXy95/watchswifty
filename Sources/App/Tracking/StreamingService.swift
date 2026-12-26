@@ -14,7 +14,7 @@ enum StreamingService: String, Codable, Sendable, CaseIterable {
     case purchased
     case other
 
-    /// The German display name, e.g. „Kino“ (cinema), „Gekauft“ (purchased), „Sonstiges“ (other).
+    /// The display name, e.g. „Kino“ (cinema), „Gekauft“ (purchased), „Sonstiges“ (other).
     var label: String {
         switch self {
         case .netflix: "Netflix"
@@ -25,9 +25,9 @@ enum StreamingService: String, Codable, Sendable, CaseIterable {
         case .paramountPlus: "Paramount+"
         case .wow: "WOW"
         case .crunchyroll: "Crunchyroll"
-        case .cinema: "Kino"
-        case .purchased: "Gekauft"
-        case .other: "Sonstiges"
+        case .cinema: loc("Kino", "Cinema")
+        case .purchased: loc("Gekauft", "Purchased")
+        case .other: loc("Sonstiges", "Other")
         }
     }
 }
@@ -57,15 +57,23 @@ extension StreamingService {
         allowed.insert(charactersIn: "-._~")
         let query = title.addingPercentEncoding(withAllowedCharacters: allowed) ?? title
         switch self {
-        case .netflix: return WatchLink(label: "Auf Netflix suchen", url: "https://www.netflix.com/search?q=\(query)")
-        case .primeVideo: return WatchLink(label: "Auf Prime Video suchen", url: "https://www.amazon.de/s?k=\(query)&i=instant-video")
-        case .appleTV: return WatchLink(label: "Auf Apple TV+ suchen", url: "https://tv.apple.com/de/search?term=\(query)")
-        case .paramountPlus: return WatchLink(label: "Auf Paramount+ suchen", url: "https://www.paramountplus.com/de/search/?q=\(query)")
-        case .crunchyroll: return WatchLink(label: "Auf Crunchyroll suchen", url: "https://www.crunchyroll.com/de/search?q=\(query)")
+        case .netflix: return WatchLink(label: loc("Auf Netflix suchen", "Search on Netflix"), url: "https://www.netflix.com/search?q=\(query)")
+        case .primeVideo:
+            return WatchLink(label: loc("Auf Prime Video suchen", "Search on Prime Video"),
+                             url: loc("https://www.amazon.de/s?k=\(query)&i=instant-video", "https://www.amazon.com/s?k=\(query)&i=instant-video"))
+        case .appleTV:
+            return WatchLink(label: loc("Auf Apple TV+ suchen", "Search on Apple TV+"),
+                             url: loc("https://tv.apple.com/de/search?term=\(query)", "https://tv.apple.com/us/search?term=\(query)"))
+        case .paramountPlus:
+            return WatchLink(label: loc("Auf Paramount+ suchen", "Search on Paramount+"),
+                             url: loc("https://www.paramountplus.com/de/search/?q=\(query)", "https://www.paramountplus.com/search/?q=\(query)"))
+        case .crunchyroll:
+            return WatchLink(label: loc("Auf Crunchyroll suchen", "Search on Crunchyroll"),
+                             url: loc("https://www.crunchyroll.com/de/search?q=\(query)", "https://www.crunchyroll.com/search?q=\(query)"))
         // No public web search without login: open the service.
-        case .disneyPlus: return WatchLink(label: "Disney+ öffnen", url: "https://www.disneyplus.com/")
-        case .hboMax: return WatchLink(label: "HBO Max öffnen", url: "https://play.hbomax.com/")
-        case .wow: return WatchLink(label: "WOW öffnen", url: "https://www.wowtv.de/")
+        case .disneyPlus: return WatchLink(label: loc("Disney+ öffnen", "Open Disney+"), url: "https://www.disneyplus.com/")
+        case .hboMax: return WatchLink(label: loc("HBO Max öffnen", "Open HBO Max"), url: "https://play.hbomax.com/")
+        case .wow: return WatchLink(label: loc("WOW öffnen", "Open WOW"), url: "https://www.wowtv.de/")
         case .cinema, .purchased, .other: return nil
         }
     }

@@ -48,6 +48,7 @@ struct CatalogService {
     /// - Throws: `TMDBError` from the client (a missing IMDb id for a series is tolerated), or database errors.
     func refresh(_ title: Title, now: Date = .now) async throws {
         let isNew = title.id == nil
+        let language = tmdb.catalogLanguage ?? title.language
         var newEpisodes = 0
         switch title.titleKind {
         case .movie:
@@ -61,6 +62,7 @@ struct CatalogService {
             title.runtime = movie.runtime ?? 0
             title.genreList = Genre.from(tmdbIDs: movie.genreIDs)
             title.refreshedAt = now
+            title.language = language
             try await title.save(on: db)
         case .tv:
             let series = try await tmdb.series(id: title.tmdbID)
@@ -80,27 +82,32 @@ struct CatalogService {
             title.runtime = series.episodeRunTime ?? 0
             title.genreList = Genre.from(tmdbIDs: series.genreIDs)
             title.refreshedAt = now
+            title.language = language
             let episodes = seasons.flatMap { $0 }
             newEpisodes = try await db.transaction { db in
                 try await title.save(on: db)
                 return try await upsertEpisodes(episodes, titleID: title.requireID(), now: now, on: db)
             }
         }
-        var message = "TMDB: \(title.titleKind.logName) „\(title.name)“ \(isNew ? "neu aufgenommen" : "aktualisiert")"
+        var message = loc("TMDB: \(title.titleKind.logName) „\(title.name)“ \(isNew ? "neu aufgenommen" : "aktualisiert")",
+                          "TMDB: \(title.titleKind.logName) “\(title.name)” \(isNew ? "added" : "updated")")
         if newEpisodes > 0 {
-            message += ", " + (isNew ? countLabel(newEpisodes, "Folge", "Folgen") : countLabel(newEpisodes, "neue Folge", "neue Folgen"))
+            message += ", " + (isNew
+                ? loc(countLabel(newEpisodes, "Folge", "Folgen"), countLabel(newEpisodes, "episode", "episodes"))
+                : loc(countLabel(newEpisodes, "neue Folge", "neue Folgen"), countLabel(newEpisodes, "new episode", "new episodes")))
         }
         db.logger.info("\(message)")
     }
 
-    /// Refreshes the title only when it was never refreshed or its last refresh is at least `maxAge` old.
+    /// Refreshes the title only when it was never refreshed, its last refresh is at least `maxAge` old or it is still in
+    /// another language than the server's.
     /// - Parameters:
     ///   - title: The cached title.
     ///   - now: The reference time.
     ///   - maxAge: The age from which the title counts as stale.
     /// - Throws: The errors of ``refresh(_:now:)``.
     func refreshIfStale(_ title: Title, now: Date = .now, maxAge: TimeInterval = CatalogService.maxAge) async throws {
-        if let refreshed = title.refreshedAt, now.timeIntervalSince(refreshed) < maxAge { return }
+        if !title.isInOtherLanguage(than: tmdb.catalogLanguage), let refreshed = title.refreshedAt, now.timeIntervalSince(refreshed) < maxAge { return }
         try await refresh(title, now: now)
     }
 

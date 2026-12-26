@@ -13,7 +13,8 @@ struct ContinueCardView: HTML {
     let card: ContinueCard
 
     /// „noch 1 Folge“ / „noch n Folgen“ (n episodes left).
-    private var remainingText: String { card.remaining == 1 ? "noch 1 Folge" : "noch \(card.remaining) Folgen" }
+    private var remainingText: String { card.remaining == 1 ? loc("noch 1 Folge",
+                                                                  "1 episode left") : loc("noch \(card.remaining) Folgen", "\(card.remaining) episodes left") }
 
     var body: some HTML {
         article(.class("card continue-card"), .id("card-\(card.tmdbID)"), .hx.boost(true)) {
@@ -24,18 +25,18 @@ struct ContinueCardView: HTML {
                     a(.href("/tv/\(card.tmdbID)"), .custom(name: "hx-indicator", value: "closest .card, #page-loader")) { card.name }
                 }
                 if let last = card.lastWatchedOn {
-                    p(.class("muted")) { "zuletzt \(CalendarDay.display(last))" }
+                    p(.class("muted")) { loc("zuletzt \(CalendarDay.display(last))", "last watched \(CalendarDay.display(last))") }
                 }
-                p { "Weiter mit \(card.next.code) · „\(card.next.name)“" }
+                p { loc("Weiter mit \(card.next.code) · „\(card.next.name)“", "Up next: \(card.next.code) · “\(card.next.name)”") }
                 p(.class("meta")) {
                     remainingText
-                    if let service = card.lastService { " · zuletzt auf \(service.label)" }
+                    if let service = card.lastService { loc(" · zuletzt auf \(service.label)", " · last on \(service.label)") }
                     if let rating = card.rating { " · "; span(.class("rating")) { "★ \(rating)" } }
                 }
                 div(.class("actions")) {
                     button(.class("primary"), .hx.post("/tv/\(card.tmdbID)/next"),
                            .hx.vals(#"{"episodeID":"\#(card.next.id.uuidString)"}"#),
-                           .hx.target("closest .card"), .hx.swap(.outerHTMLGuarded)) { "✓ gesehen" }
+                           .hx.target("closest .card"), .hx.swap(.outerHTMLGuarded)) { loc("✓ gesehen", "✓ watched") }
                     HiddenToggle(tmdbID: card.tmdbID, hidden: false, context: .card)
                     if let link = card.watchService?.watchLink(for: card.name) {
                         a(.class("button"), .href(link.url), .target(.blank),

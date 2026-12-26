@@ -8,7 +8,8 @@ WatchSwifty runs as a single Docker container with one SQLite file in a volume. 
 1. Create a folder on the server (for example `~/watchswifty`), copy `docker-compose.yml` and `.env.example` from
    this repository into it and rename `.env.example` to `.env`.
 2. In `.env`, set at least `TOKEN_KEY` and `ADMIN_PASSWORD`. Create the key with the command below and also keep it
-   somewhere safe, see [Encryption key](configuration.md#encryption-key). Make the file readable only for you.
+   somewhere safe, see [Encryption key](configuration.md#encryption-key). For an English app set
+   `TMDB_LANGUAGE=en-US`, see [Language](configuration.md#language). Make the file readable only for you.
 
    ```bash
    openssl rand -base64 32
@@ -25,10 +26,10 @@ WatchSwifty runs as a single Docker container with one SQLite file in a volume. 
    ```
 
 4. Open `http://<server>:8080` and sign in as the admin.
-5. Paste your own TMDB token under **Konto** (account), see [TMDB](tmdb.md).
+5. Paste your own TMDB token under **Account** (Konto), see [TMDB](tmdb.md).
 
 `ADMIN_USERNAME` and `ADMIN_PASSWORD` are only used on the very first start, while there is no user yet; after that
-they are ignored. The admin creates further accounts under **Admin → Benutzer** (users), see [Accounts](accounts.md).
+they are ignored. The admin creates further accounts under **Admin → Users** (Benutzer), see [Accounts](accounts.md).
 
 Show the logs or stop the container:
 

@@ -16,7 +16,7 @@ extension APIHandler {
     func uploadStandardImport(_ input: Operations.uploadStandardImport.Input) async throws -> Operations.uploadStandardImport.Output {
         let user = try APIContext.requireUser()
         let request = try APIContext.request()
-        guard case let .multipartForm(form) = input.body else { throw APIError.validation("Keine Datei hochgeladen.") }
+        guard case let .multipartForm(form) = input.body else { throw APIError.validation(loc("Keine Datei hochgeladen.", "No file uploaded.")) }
         let upload = try await uploadedFile(form, limit: ImportEntryService.maxExportBytes) { part in
             if case let .file(file) = part { return (file.payload.body, file.filename) }
             return nil
@@ -57,7 +57,7 @@ extension APIHandler {
     ///   body, `TMDBError` when the title is not available.
     func acceptImportEntry(_ input: Operations.acceptImportEntry.Input) async throws -> Operations.acceptImportEntry.Output {
         let (request, entry) = try await importEntry(input.path.id)
-        guard case let .json(body) = input.body else { throw APIError.validation("Ungültige Anfrage.") }
+        guard case let .json(body) = input.body else { throw APIError.validation(loc("Ungültige Anfrage.", "Invalid request.")) }
         try await StandardImporter(db: request.db, tmdb: request.tmdb, today: request.watches.today(),
                              tokenlessUser: request.catalog.tokenlessUser).record(entry, tmdbID: body.tmdbId)
         return .ok(.init(body: .json(Self.importEntry(entry))))
@@ -72,7 +72,7 @@ extension APIHandler {
     ///   body, `TMDBError` from the search.
     func searchImportEntry(_ input: Operations.searchImportEntry.Input) async throws -> Operations.searchImportEntry.Output {
         let (request, entry) = try await importEntry(input.path.id)
-        guard case let .json(body) = input.body else { throw APIError.validation("Ungültige Anfrage.") }
+        guard case let .json(body) = input.body else { throw APIError.validation(loc("Ungültige Anfrage.", "Invalid request.")) }
         let query = body.q.trimmingCharacters(in: .whitespaces)
         if query.count >= 2 {
             try await StandardImporter(db: request.db, tmdb: request.tmdb, today: request.watches.today(),

@@ -29,7 +29,8 @@ enum AssetVersion {
     static func configure(publicDirectory: String, logger: Logger) {
         let found = fingerprints(publicDirectory: publicDirectory)
         if found.css == nil || found.htmx == nil {
-            logger.warning("Asset-Versionen: css/app.css oder js/htmx.min.js fehlt in \(publicDirectory) – Links ohne ?v=")
+            logger.warning(.loc("Asset-Versionen: css/app.css oder js/htmx.min.js fehlt in \(publicDirectory) – Links ohne ?v=",
+                               "Asset versions: css/app.css or js/htmx.min.js is missing in \(publicDirectory) – links without ?v="))
         }
         configured.withLockedValue { $0 = found }
     }

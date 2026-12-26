@@ -2,7 +2,7 @@ import Fluent
 import Foundation
 import Vapor
 
-/// Domain errors of the tracking writes; `HTMLErrorMiddleware` maps them to HTTP statuses with German messages.
+/// Domain errors of the tracking writes; `HTMLErrorMiddleware` maps them to HTTP statuses and localized messages.
 ///
 /// `notFound`: unknown or foreign record (another user's IDs count as missing); `invalidRating`: not 1…10;
 /// `invalidDate`: not a valid `YYYY-MM-DD` day; `futureDate`: a day after today; `notAired`: the episode has not

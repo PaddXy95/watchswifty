@@ -1,6 +1,17 @@
 import Foundation
 import Vapor
 
+/// A state-changing request that does not come from WatchSwifty's own pages; `HTMLErrorMiddleware` words the message.
+enum OriginError: AbortError {
+    /// The `Origin` header names another site.
+    case foreign
+    /// Neither an `Origin` header nor an htmx request.
+    case missing
+
+    /// Always 403.
+    var status: HTTPResponseStatus { .forbidden }
+}
+
 /// CSRF protection for state-changing requests: the Origin must match the host the browser
 /// talked to (Host / X-Forwarded-Host [+ X-Forwarded-Port]) or one of the configured
 /// `PUBLIC_ORIGIN`s; without an Origin header only htmx requests are accepted.
@@ -22,7 +33,7 @@ struct OriginCheckMiddleware: AsyncMiddleware {
     ///   - request: The incoming request.
     ///   - next: The rest of the responder chain.
     /// - Returns: The downstream response.
-    /// - Throws: `Abort(.forbidden)` with a German reason when the origin is foreign or missing; otherwise whatever the
+    /// - Throws: `OriginError` when the origin is foreign or missing; otherwise whatever the
     ///   downstream responder throws.
     func respond(to request: Request, chainingTo next: any AsyncResponder) async throws -> Response {
         // The App API authenticates with bearer tokens only (no cookies), so cross-site requests cannot act as a user.
@@ -33,10 +44,10 @@ struct OriginCheckMiddleware: AsyncMiddleware {
             let normalized = Self.normalizeOrigin(origin)
             let ssoOrigin = request.application.loginSettings.current.oidc?.canonicalOrigin
             guard allowedOrigins.contains(normalized) || normalized == ssoOrigin || Self.requestMatches(origin: origin, request) else {
-                throw Abort(.forbidden, reason: "Anfrage abgelehnt: Herkunft passt nicht zur Adresse.")
+                throw OriginError.foreign
             }
         } else if !request.isHTMX {
-            throw Abort(.forbidden, reason: "Anfrage abgelehnt: Herkunft fehlt.")
+            throw OriginError.missing
         }
         return try await next.respond(to: request)
     }

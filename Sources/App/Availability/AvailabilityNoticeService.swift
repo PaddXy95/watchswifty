@@ -114,7 +114,7 @@ struct AvailabilityNoticeService {
             items.append(AvailabilityDue(titleID: titleID, tmdbID: title.tmdbID, kind: title.titleKind, name: title.name, year: title.year,
                                          providers: names, noticeIDs: live.compactMap(\.id)))
         }
-        return items.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        return items.sorted { inNameOrder($0.name, $1.name) == .orderedAscending }
     }
 
     /// Marks the items' notices as sent.

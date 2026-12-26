@@ -11,6 +11,11 @@ final class LogRecorder: @unchecked Sendable {
         lock.withLock { entries.filter { $0.level == .info }.map(\.message) }
     }
 
+    /// The recorded messages at `warning`, in order.
+    var warnings: [String] {
+        lock.withLock { entries.filter { $0.level == .warning }.map(\.message) }
+    }
+
     /// A logger writing into this recorder.
     var logger: Logger {
         Logger(label: "log-recorder") { _ in Handler(recorder: self) }

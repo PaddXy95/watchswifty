@@ -33,8 +33,10 @@ Tests use Swift Testing.
 | `scripts` | Release helpers (`next-version.sh`, `release-notes.sh`), upgrade fixture generators (`upgrade-fixtures/`) |
 | `docs/superpowers` | Design specs and implementation plans (German) |
 
-[`CLAUDE.md`](../CLAUDE.md) describes the architecture, conventions and test helpers in more detail. The web UI is
-German; code, comments and documentation are English.
+[`CLAUDE.md`](../CLAUDE.md) describes the architecture, conventions and test helpers in more detail. Everything the
+app shows exists in German and English, side by side in the code: `loc("Konto", "Account")`. Two tests keep it
+complete: one looks for German text outside `loc`, one opens every page of an English server. Code, comments and
+documentation are English.
 
 ## Upgrade tests
 

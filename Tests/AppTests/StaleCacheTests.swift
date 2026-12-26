@@ -49,6 +49,20 @@ struct StaleCacheTests {
         }
     }
 
+    @Test func freshCacheInAnotherLanguageIsRefreshed() async throws {
+        let tmdb = MatchingWorkerTests.fake()
+        try await withTestApp(tmdb: tmdb) { app in
+            let user = try await createUser(app, "pat")
+            let title = try await prepare(app, tmdb, cacheAge: 60)
+            title.language = "de"
+            try await title.save(on: app.db)
+            _ = try await ImportService(db: app.db).ingest(text: Self.newRow, filename: "a.csv", userID: user.requireID())
+            _ = try await MatchingWorker(db: app.db, provider: TMDBProvider(catalogLanguage: "en") { _ in tmdb }, logger: app.logger,
+                                         cipher: app.tokenCipher, enabled: false).processAll()
+            #expect(try await NetflixRow.query(on: app.db).first()?.rowStatus == .matched)
+        }
+    }
+
     @Test func refreshFailureKeepsRowsPending() async throws {
         let tmdb = MatchingWorkerTests.fake()
         try await withTestApp(tmdb: tmdb) { app in

@@ -8,8 +8,9 @@ enum ParsedNetflixTitle: Sendable, Equatable, Codable {
     case movie(title: String)
 }
 
-private let numberedMarkers: Set<String> = ["Staffel", "Season", "Teil", "Part", "Kapitel", "Ausgabe", "Buch", "Volume"]
-private let unnumberedMarkers: Set<String> = ["Miniserie", "Limitierte Serie", "Limited Series"]
+/// How Netflix writes a season, in both languages and on every server (never through `loc`): a history may be in either.
+private let numberedMarkers: Set<String> = ["Staffel", "Season", "Teil", "Part", "Kapitel", "Chapter", "Ausgabe", "Buch", "Book", "Volume"]
+private let unnumberedMarkers: Set<String> = ["Miniserie", "Miniseries", "Limitierte Serie", "Limited Series"]
 
 /// Reads a season marker such as "Staffel 2" or "Miniserie" from one title segment.
 ///

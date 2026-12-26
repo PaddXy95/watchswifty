@@ -42,7 +42,7 @@ struct StandardImportController {
         do {
             summary = try await ImportEntryService(db: req.db)
                 .upload(userID: try req.userID, data: Data(input.file.data.readableBytesView))
-        } catch let error as APIError where error == .payloadTooLarge {
+        } catch let error as APIError where error.status == .payloadTooLarge {
             throw Abort(.payloadTooLarge)
         } catch let error as APIError {
             return try await render(req, status: .unprocessableEntity, error: error.message)
@@ -51,16 +51,19 @@ struct StandardImportController {
         return try await render(req, notice: Self.uploadNotice(summary))
     }
 
-    /// The German notice after an upload: titles taken over and, if any, skipped lines or entries.
+    /// The localized notice after an upload: titles taken over and, if any, skipped lines or entries.
     /// - Parameter summary: The upload summary.
     /// - Returns: The notice text.
     static func uploadNotice(_ summary: ImportUploadSummary) -> String {
-        var text = "\(summary.titles) Titel übernommen – die Zuordnung zu TMDB läuft im Hintergrund."
+        var text = loc("\(summary.titles) Titel übernommen – die Zuordnung zu TMDB läuft im Hintergrund.",
+                       "\(countLabel(summary.titles, "title", "titles")) added – matching with TMDB runs in the background.")
         if summary.isExport, summary.skippedRows > 0 {
-            text += " \(countLabel(summary.skippedRows, "Eintrag", "Einträge")) übersprungen (unvollständig oder unbekannt)."
+            text += loc(" \(countLabel(summary.skippedRows, "Eintrag", "Einträge")) übersprungen (unvollständig oder unbekannt).",
+                        " \(countLabel(summary.skippedRows, "entry", "entries")) skipped (incomplete or unknown).")
         } else if summary.skippedRows > 0 {
-            text += " \(summary.skippedRows == 1 ? "1 Zeile" : "\(summary.skippedRows) Zeilen") übersprungen "
-                + "(unbekannter Typ, fehlender Titel oder fehlende Staffel/Episode)."
+            text += loc(" \(summary.skippedRows == 1 ? "1 Zeile" : "\(summary.skippedRows) Zeilen") übersprungen ",
+                        " \(countLabel(summary.skippedRows, "row", "rows")) skipped ")
+                + loc("(unbekannter Typ, fehlender Titel oder fehlende Staffel/Episode).", "(unknown type, missing title or missing season/episode).")
         }
         return text
     }

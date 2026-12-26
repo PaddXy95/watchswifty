@@ -50,6 +50,48 @@ struct AccountStreamingTests {
         }
     }
 
+    @Test(arguments: [("de-DE", "DE"), ("en-US", "US")])
+    func newAccountsGetTheDefault(tag: String, region: String) async throws {
+        var config = AppConfig.testingOIDC
+        config.tmdbLanguage = tag
+        let oidc = FakeOIDCProvider()
+        try await withTestApp(config: config, oidc: oidc) { app in
+            let admin = try await login(app, "admin", password: "adminpass123")
+            _ = try await browserPost(app, "/admin/users", form: ["username": "anna", "password": "password123"], headers: admin)
+            let page = try await newAccountPage(app, oidc)
+            _ = try await browserPost(app, "/auth/oidc/new-account", form: ["username": "sso"], headers: page.headers)
+            let users = try await User.query(on: app.db).all()
+            #expect(Set(users.map(\.username)) == ["admin", "anna", "sso"])
+            for user in users { #expect(user.watchRegion == region, "\(user.username)") }
+        }
+    }
+
+    @Test func servicesFollowTheCountry() async throws {
+        let tmdb = Self.fake()
+        tmdb.setRegions([TMDBRegion(code: "DE", name: "Germany"), TMDBRegion(code: "US", name: "United States of America")])
+        tmdb.setProviders(kind: .movie, region: "US", [TMDBProviderInfo(providerID: 15, name: "Hulu", logoPath: nil, displayPriority: 1)])
+        try await withTestApp(config: .testingEnglish, tmdb: tmdb) { app in
+            // The bootstrapped admin is a new account: nothing but the server's language chose its country.
+            let admin = try #require(try await User.query(on: app.db).filter(\.$username == "admin").first())
+            admin.tmdbToken = try app.tokenCipher.seal("tok")
+            try await admin.save(on: app.db)
+            let headers = try await login(app, "admin", password: "adminpass123")
+            let before = try await account(app, headers)
+            #expect(before.contains(">Hulu<") && !before.contains(">WOW<"))
+            let german = try await browserGet(app, "/account/streaming/providers?region=DE", headers: headers).body
+            #expect(german.contains(">WOW<") && !german.contains(">Hulu<"))
+            let token = try await apiToken(app, admin)
+            for (region, name) in [("US", "Hulu"), ("DE", "WOW")] {
+                try await app.testing().test(.GET, "/api/v1/streaming-providers?region=\(region)", headers: .bearer(token)) { res async in
+                    for service in ["Hulu", "WOW"] { #expect(res.body.string.contains(service) == (service == name), "\(region)") }
+                }
+            }
+            #expect(try await browserPost(app, "/account/streaming", form: ["region": "DE"], headers: headers).status == .ok)
+            let after = try await account(app, headers)
+            #expect(after.contains(">WOW<") && !after.contains(">Hulu<"))
+        }
+    }
+
     @Test func saveStreamingPersists() async throws {
         let tmdb = Self.fake()
         try await withTestApp(tmdb: tmdb) { app in

@@ -54,7 +54,8 @@ struct AdminUsersController {
         guard !created.user.hasPassword else { return req.redirect(to: "/admin/users", redirectType: .normal) }
         if let mailError = created.inviteMailError {
             return try await page(req, status: .serviceUnavailable,   // not 502: Cloudflare would hide this page
-                                  error: "Konto angelegt, aber die Einladung konnte nicht gesendet werden: \(mailError)").encodeResponse(for: req)
+                                  error: loc("Konto angelegt, aber die Einladung konnte nicht gesendet werden: \(mailError)",
+                                             "Account created, but the invitation could not be sent: \(mailError)")).encodeResponse(for: req)
         }
         return try await page(req, status: .ok, notice: Self.sentNotice(created.user, req)).encodeResponse(for: req)
     }
@@ -76,7 +77,7 @@ struct AdminUsersController {
         return try await page(req, status: .ok, notice: Self.sentNotice(user, req))
     }
 
-    /// `POST /admin/users/:userID/sso-link`: creates a „Verknüpfungslink“ (linking link) for the provider.
+    /// `POST /admin/users/:userID/sso-link`: creates a „Verknüpfungslink“ (SSO link) for the provider.
     /// - Parameter req: The incoming request.
     /// - Returns: The page with a notice when mailed, otherwise with the link to show once (and any mail error).
     /// - Throws: `APIError.notFound` when SSO is off or the user is unknown.
@@ -89,21 +90,21 @@ struct AdminUsersController {
             return try await page(req, status: error.status, error: error.message)
         }
         if result.mailed {
-            return try await page(req, status: .ok, notice: "Verknüpfungslink an \(result.emailHint ?? "") gesendet.")
+            return try await page(req, status: .ok, notice: loc("Verknüpfungslink an \(result.emailHint ?? "") gesendet.", "SSO link sent to \(result.emailHint ?? "")."))
         }
         let username = try await User.find(id, on: req.db)?.username ?? ""
-        return try await page(req, status: .ok, error: result.mailError.map { "Die Mail ging nicht raus: \($0)" },
+        return try await page(req, status: .ok, error: result.mailError.map { loc("Die Mail ging nicht raus: \($0)", "The mail was not sent: \($0)") },
                               ssoLink: AdminSSOLink(username: username, url: result.url ?? ""))
     }
 
-    /// German notice that an invitation went to the user's masked address.
+    /// localized notice that an invitation went to the user's masked address.
     /// - Parameters:
     ///   - user: The invited user.
     ///   - req: The request providing the token cipher.
     /// - Returns: The notice text.
     private static func sentNotice(_ user: User, _ req: Request) -> String {
         let hint = user.emailState(req.application.tokenCipher).address.map(EmailAddress.mask) ?? ""
-        return "Einladung an \(hint) gesendet."
+        return loc("Einladung an \(hint) gesendet.", "Invitation sent to \(hint).")
     }
 
     /// `POST /admin/users/:userID/password`: sets another account's password.
@@ -194,7 +195,7 @@ struct AdminUsersController {
         } catch let error as APIError where error.status != .notFound {
             return try await page(req, status: error.status, error: error.message)
         }
-        return try await page(req, status: .ok, notice: "Konto gelöscht.")
+        return try await page(req, status: .ok, notice: loc("Konto gelöscht.", "Account deleted."))
     }
 
     /// Reads the `:userID` route parameter.
@@ -210,9 +211,9 @@ struct AdminUsersController {
     /// - Parameters:
     ///   - req: The incoming request.
     ///   - status: HTTP status of the response.
-    ///   - error: German error message to show.
-    ///   - notice: German success notice to show.
-    ///   - ssoLink: A linking link to show once.
+    ///   - error: localized error message to show.
+    ///   - notice: Localized success notice to show.
+    ///   - ssoLink: A SSO link to show once.
     /// - Returns: The rendered page.
     /// - Throws: Database errors.
     private func page(_ req: Request, status: HTTPStatus, error: String? = nil, notice: String? = nil,

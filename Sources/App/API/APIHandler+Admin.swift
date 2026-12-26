@@ -23,7 +23,7 @@ extension APIHandler {
     ///   for non-admins, `APIError.validation` without a body, errors of `UserAdminService.create`.
     func createUser(_ input: Operations.createUser.Input) async throws -> Operations.createUser.Output {
         let admin = try APIContext.requireAdmin()
-        guard case let .json(body) = input.body else { throw APIError.validation("Ungültige Anfrage.") }
+        guard case let .json(body) = input.body else { throw APIError.validation(loc("Ungültige Anfrage.", "Invalid request.")) }
         let service = try APIContext.request().userAdmin
         let created = try await service.create(username: body.username, password: body.password, email: body.email,
                                                isAdmin: body.isAdmin ?? false, inviter: admin,
@@ -55,7 +55,7 @@ extension APIHandler {
     func resetUserPassword(_ input: Operations.resetUserPassword.Input) async throws -> Operations.resetUserPassword.Output {
         let admin = try APIContext.requireAdmin()
         guard let id = UUID(uuidString: input.path.id) else { throw APIError.notFound }
-        guard case let .json(body) = input.body else { throw APIError.validation("Ungültige Anfrage.") }
+        guard case let .json(body) = input.body else { throw APIError.validation(loc("Ungültige Anfrage.", "Invalid request.")) }
         try await APIContext.request().userAdmin.resetPassword(id: id, password: body.password, actingUserID: admin.requireID(),
                                                                confirmation: .password(body.currentPassword))
         return .noContent(.init())
@@ -71,7 +71,7 @@ extension APIHandler {
     func setUserAdmin(_ input: Operations.setUserAdmin.Input) async throws -> Operations.setUserAdmin.Output {
         let admin = try APIContext.requireAdmin()
         guard let id = UUID(uuidString: input.path.id) else { throw APIError.notFound }
-        guard case let .json(body) = input.body else { throw APIError.validation("Ungültige Anfrage.") }
+        guard case let .json(body) = input.body else { throw APIError.validation(loc("Ungültige Anfrage.", "Invalid request.")) }
         let service = try APIContext.request().userAdmin
         let user = try await service.setAdmin(id: id, isAdmin: body.isAdmin, actingUserID: admin.requireID(),
                                               confirmation: .password(body.currentPassword))
@@ -137,7 +137,7 @@ extension APIHandler {
     ///   for non-admins, `APIError.validation` without a body, errors of `UpdateService`.
     func setUpdateCheck(_ input: Operations.setUpdateCheck.Input) async throws -> Operations.setUpdateCheck.Output {
         _ = try APIContext.requireAdmin()
-        guard case let .json(body) = input.body else { throw APIError.validation("Ungültige Anfrage.") }
+        guard case let .json(body) = input.body else { throw APIError.validation(loc("Ungültige Anfrage.", "Invalid request.")) }
         let request = try APIContext.request()
         let updates = request.application.updates
         let wasEnabled = try await updates.settings().updateCheck
@@ -194,7 +194,7 @@ extension APIHandler {
     ///   for non-admins, `APIError.validation` without a body, errors of `OIDCSettingsService.save`.
     func setOIDCSettings(_ input: Operations.setOIDCSettings.Input) async throws -> Operations.setOIDCSettings.Output {
         _ = try APIContext.requireAdmin()
-        guard case let .json(body) = input.body else { throw APIError.validation("Ungültige Anfrage.") }
+        guard case let .json(body) = input.body else { throw APIError.validation(loc("Ungültige Anfrage.", "Invalid request.")) }
         let request = try APIContext.request()
         let saved = try await request.oidcSettings.save(OIDCSettingsInput(displayName: body.displayName, issuer: body.issuer,
                                                                           clientID: body.clientId, clientSecret: body.clientSecret,
@@ -245,7 +245,7 @@ extension APIHandler {
     ///   for non-admins, `APIError.validation` without a body, errors of `OIDCSettingsService.setPasswordLogin`.
     func setPasswordLogin(_ input: Operations.setPasswordLogin.Input) async throws -> Operations.setPasswordLogin.Output {
         let admin = try APIContext.requireAdmin()
-        guard case let .json(body) = input.body else { throw APIError.validation("Ungültige Anfrage.") }
+        guard case let .json(body) = input.body else { throw APIError.validation(loc("Ungültige Anfrage.", "Invalid request.")) }
         let request = try APIContext.request()
         try await request.oidcSettings.setPasswordLogin(body.enabled, actingUser: admin)
         return .ok(.init(body: .json(Self.oidcSettings(try await request.oidcSettings.state(), request: request))))
@@ -284,7 +284,7 @@ extension APIHandler {
     ///   for non-admins, `APIError.validation` without a body, errors of `MailSettingsService.save`.
     func setMailSettings(_ input: Operations.setMailSettings.Input) async throws -> Operations.setMailSettings.Output {
         _ = try APIContext.requireAdmin()
-        guard case let .json(body) = input.body else { throw APIError.validation("Ungültige Anfrage.") }
+        guard case let .json(body) = input.body else { throw APIError.validation(loc("Ungültige Anfrage.", "Invalid request.")) }
         let service = try APIContext.request().mailSettings
         try await service.save(MailSettingsInput(
             host: body.host, port: body.port.map(String.init), encryption: body.encryption.rawValue, username: body.username,
@@ -311,7 +311,7 @@ extension APIHandler {
     ///   (mapped by `APIError.from`).
     func sendTestMail(_ input: Operations.sendTestMail.Input) async throws -> Operations.sendTestMail.Output {
         _ = try APIContext.requireAdmin()
-        guard case let .json(body) = input.body else { throw APIError.validation("Ungültige Anfrage.") }
+        guard case let .json(body) = input.body else { throw APIError.validation(loc("Ungültige Anfrage.", "Invalid request.")) }
         try await APIContext.request().mail.sendTest(to: body.to)
         return .noContent(.init())
     }

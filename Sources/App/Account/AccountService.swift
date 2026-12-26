@@ -72,13 +72,13 @@ struct AccountService {
     /// - Throws: `APIError.validation` when the token is empty, rejected by TMDB, or TMDB is unreachable.
     func saveTMDBToken(user: User, token rawToken: String) async throws {
         let token = rawToken.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !token.isEmpty else { throw APIError.validation("Bitte einen Token eingeben.") }
+        guard !token.isEmpty else { throw APIError.validation(loc("Bitte einen Token eingeben.", "Please enter a token.")) }
         do {
             try await tmdbProvider.make(token).validate()
         } catch TMDBError.unauthorized {
-            throw APIError.validation("TMDB hat den Token abgelehnt.")
+            throw APIError.validation(loc("TMDB hat den Token abgelehnt.", "TMDB rejected the token."))
         } catch {
-            throw APIError.validation("TMDB nicht erreichbar – Token nicht gespeichert.")
+            throw APIError.validation(loc("TMDB nicht erreichbar – Token nicht gespeichert.", "Cannot reach TMDB – token not saved."))
         }
         user.tmdbToken = try cipher.seal(token)
         try await user.save(on: db)

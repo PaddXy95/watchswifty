@@ -22,7 +22,7 @@ struct APIAuthorizeController {
     /// Registers `GET` and `POST /api/auth/authorize` with session authentication (signing in is handled by the pages).
     /// - Parameter routes: The routes builder to register on.
     func register(on routes: any RoutesBuilder) {
-        let sessioned = routes.grouped(User.sessionAuthenticator())
+        let sessioned = routes.sessioned
         sessioned.get("api", "auth", "authorize", use: show)
         sessioned.post("api", "auth", "authorize", use: decide)
     }
@@ -107,22 +107,23 @@ struct APIAuthorizeController {
     /// The device name is trimmed and must have 1 to 60 characters.
     /// - Parameter input: The decoded parameters.
     /// - Returns: The parameters with the trimmed device name.
-    /// - Throws: `Abort(.badRequest)` with a German reason for a foreign redirect URI, an invalid PKCE challenge or
+    /// - Throws: `Abort(.badRequest)` with a localized reason for a foreign redirect URI, an invalid PKCE challenge or
     ///   method, an empty or overlong `state`, or an invalid device name.
     private func validated(_ input: Params) throws -> Params {
         var params = input
         params.device_name = input.device_name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard params.redirect_uri == Self.redirectURI else {
-            throw Abort(.badRequest, reason: "Unbekannte Rücksprung-Adresse – nur die WatchSwifty-App kann sich so anmelden.")
+            throw Abort(.badRequest, reason: loc("Unbekannte Rücksprung-Adresse – nur die WatchSwifty-App kann sich so anmelden.",
+                                                 "Unknown redirect address – only the WatchSwifty app can sign in this way."))
         }
         let challengeChars = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
         guard params.code_challenge_method == "S256", (43...128).contains(params.code_challenge.count),
               params.code_challenge.unicodeScalars.allSatisfy(challengeChars.contains) else {
-            throw Abort(.badRequest, reason: "Ungültige Anmeldeanfrage der App (PKCE).")
+            throw Abort(.badRequest, reason: loc("Ungültige Anmeldeanfrage der App (PKCE).", "Invalid sign-in request from the app (PKCE)."))
         }
-        guard !params.state.isEmpty, params.state.count <= 200 else { throw Abort(.badRequest, reason: "Ungültige Anmeldeanfrage der App.") }
+        guard !params.state.isEmpty, params.state.count <= 200 else { throw Abort(.badRequest, reason: loc("Ungültige Anmeldeanfrage der App.", "Invalid sign-in request from the app.")) }
         guard (1...60).contains(params.device_name.count) else {
-            throw Abort(.badRequest, reason: "Der Gerätename muss 1 bis 60 Zeichen haben.")
+            throw Abort(.badRequest, reason: loc("Der Gerätename muss 1 bis 60 Zeichen haben.", "The device name must have 1 to 60 characters."))
         }
         return params
     }

@@ -53,6 +53,14 @@ struct ResetPasswordCommandTests {
         }
     }
 
+    @Test func englishCommands() async throws {
+        try await withTestApp(config: .testingEnglish) { app in
+            await #expect(throws: CommandFailure("User “x” not found.")) {
+                _ = try await run(app, ["x"], answers: ["newpassword1", "newpassword1"])
+            }
+        }
+    }
+
     @Test func unknownUserFails() async throws {
         try await withTestApp { app in
             try await createUser(app, "pat")

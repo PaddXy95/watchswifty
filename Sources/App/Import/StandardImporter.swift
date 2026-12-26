@@ -357,7 +357,7 @@ actor ImportWorker {
     func kick() {
         guard enabled else { return }
         Task {
-            do { _ = try await self.processAll() } catch { logger.error("Standard-Import fehlgeschlagen: \(error)") }
+            do { _ = try await self.processAll() } catch { logger.error(.loc("Standard-Import fehlgeschlagen: \(error)", "Standard import failed: \(error)")) }
         }
     }
 
@@ -398,16 +398,17 @@ actor ImportWorker {
                         // Token, rate limit or TMDB down: the rest would fail too. Anything else concerns this entry
                         // only, which must not keep the user's other entries waiting.
                         guard Self.stopsPass(error) else { continue }
-                        logger.warning("Standard-Import: TMDB-Fehler, Rest folgt beim nächsten Versuch: \(error)")
+                        logger.warning(.loc("Standard-Import: TMDB-Fehler, Rest folgt beim nächsten Versuch: \(error)",
+                                           "Standard import: TMDB error, the rest follows on the next try: \(error)"))
                         break
                     } catch {
-                        entry.error = "Fehler: \(error)"
+                        entry.error = loc("Fehler: \(error)", "Error: \(error)")
                         try await entry.save(on: db)
                     }
                 }
             }
         } while rerun
-        if resolved > 0 { logger.info("Standard-Import: \(resolved) Titel verarbeitet") }
+        if resolved > 0 { logger.info(.loc("Standard-Import: \(resolved) Titel verarbeitet", "Standard import: \(countLabel(resolved, "title", "titles")) processed")) }
         return resolved
     }
 }

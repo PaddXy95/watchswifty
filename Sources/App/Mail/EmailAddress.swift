@@ -3,8 +3,8 @@ import Foundation
 /// Checks and masks e-mail addresses. Only plain ASCII addresses are accepted (the SMTP client has no SMTPUTF8), and
 /// nothing that could break out of a mail header.
 enum EmailAddress {
-    /// German error text for an invalid address.
-    static let invalidMessage = "Bitte eine gültige E-Mail-Adresse eingeben."
+    /// localized error text for an invalid address.
+    static var invalidMessage: String { loc("Bitte eine gültige E-Mail-Adresse eingeben.", "Please enter a valid e-mail address.") }
 
     /// Characters rejected in addresses because they could break a mail header.
     private static let forbidden = Set("<>,;\"()")

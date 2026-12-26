@@ -10,7 +10,7 @@ here, see [Mail](email.md) and [Single sign-on](sso.md).
 |---|---|---|
 | `ADMIN_USERNAME` / `ADMIN_PASSWORD` | first start only | First admin (password at least 8 characters) |
 | `TZ` | recommended | Time zone for "today" and for the time of the daily run ([notifications](notifications.md)), for example `Europe/Berlin` |
-| `TMDB_LANGUAGE` | no | Language of the TMDB data, default `de-DE` |
+| `TMDB_LANGUAGE` | no | [Language](#language) of the app and of the TMDB data, default `de-DE` (German); `en-US` for English |
 | `TOKEN_KEY` | recommended | Key for the encrypted secrets (Base64, 32 bytes), see [Encryption key](#encryption-key) |
 | `TOKEN_KEY_FILE` | no | File with the key instead of `TOKEN_KEY` (for example a Docker secret) |
 | `PUBLIC_ORIGIN` | no | Public address(es) behind a reverse proxy, comma-separated, for example `https://nas.lan:8443` |
@@ -21,6 +21,21 @@ here, see [Mail](email.md) and [Single sign-on](sso.md).
 
 The Compose file also reads `WATCHSWIFTY_VERSION` (image tag, default `latest`, see [Releases](releases.md#image-tags))
 and `WATCHSWIFTY_PORT` (port on the server, default `8080`).
+
+## Language
+
+`TMDB_LANGUAGE` is a language tag such as `en-US`, `en-GB`, `de-DE` or `de-AT`. It applies to the whole server and
+sets:
+
+- the language of the app: German for `de…`, English for every other value. This covers the pages, mails and
+  notifications, the messages of the App API, the log and the command line;
+- the language TMDB answers in, for example titles, synopses and episode names. With `fr-FR` the app is English and
+  the titles are French;
+- the country new accounts start with for streaming availability: `en-US` → US, `de-AT` → Austria; without a country
+  in the tag, Germany for German and the US otherwise. Everyone can change theirs under **Account → Streaming
+  services**.
+
+What happens to an existing catalog when you change it: [TMDB](tmdb.md#changing-the-language).
 
 ## Encryption key
 
@@ -34,5 +49,6 @@ The key comes from:
    the log). That protects a plain SQLite backup, but not a copy of the whole volume.
 
 Keep the key separate from the data. If it is lost or changes, the stored secrets can no longer be read: every user
-enters their TMDB token and e-mail address under **Konto** (account) again, and the admin sets up mail and single
-sign-on again under **Admin → System**. All other data stays. Tokens from older versions are encrypted automatically on start.
+enters their TMDB token and e-mail address under **Account** (Konto) again, and the admin sets up mail and single
+sign-on again under **Admin → System**. All other data stays. Tokens from older versions are encrypted automatically
+on start.

@@ -31,13 +31,27 @@ extension User {
     }
 }
 
-/// A notification that could not be sent, with a German message (mail or webhook reason).
+/// A notification that could not be sent, with a localized message (mail or webhook reason).
 struct NotifyError: Error, Equatable, Sendable {
-    /// The German reason shown to the user.
+    /// The localized reason shown to the user.
     let message: String
+    /// What went wrong, for decisions; the text is only for people.
+    let code: Code
+
+    /// The cases callers tell apart.
+    enum Code: Sendable { case notConfigured, timeout, failed }
+
+    /// - Parameters:
+    ///   - message: The localized text.
+    ///   - code: The case; `.failed` unless a caller has to tell it apart.
+    init(message: String, code: Code = .failed) {
+        self.message = message
+        self.code = code
+    }
 
     /// No channel is set up for the user.
-    static let notConfigured = NotifyError(message: "Für dein Konto ist kein Versandweg eingerichtet.")
+    static var notConfigured: NotifyError { NotifyError(message: loc("Für dein Konto ist kein Versandweg eingerichtet.",
+                                                                     "No channel is set up for your account."), code: .notConfigured) }
 }
 
 /// Sends a user's notifications (digest, test, „Neues Gerät“) by mail or KNot webhook. Reset, invitation and SSO links
@@ -98,9 +112,9 @@ struct NotificationService {
                 try await webhook.send(message, url: url, key: key)
             }
         } catch let error as MailError {
-            throw NotifyError(message: error.message)
+            throw NotifyError(message: error.message, code: error.code == .timeout ? .timeout : .failed)
         } catch let error as WebhookError {
-            throw NotifyError(message: error.message)
+            throw NotifyError(message: error.message, code: error.code == .timeout ? .timeout : .failed)
         }
         return channel
     }

@@ -20,32 +20,33 @@ struct HistoryRow: HTML {
 
     var body: some HTML {
         tr(.class("history-row"), .id("watch-\(watch.id?.uuidString ?? "")")) {
-            td(.data("label", value: "Datum")) { watch.watchedOn.map(CalendarDay.display) ?? "ohne Datum" }
-            td(.data("label", value: "Titel")) {
+            td(.data("label", value: loc("Datum", "Date"))) { watch.watchedOn.map(CalendarDay.display) ?? loc("ohne Datum", "no date") }
+            td(.data("label", value: loc("Titel", "Title"))) {
                 a(.href("/\(title.kind)/\(title.tmdbID)")) { title.name }
                 if let episode { br(); span(.class("muted")) { "\(episode.code) · \(episode.name)" } }
             }
-            td(.data("label", value: "Dienst")) { watch.streamingService?.label ?? "unbekannt" }
-            td(.data("label", value: "Herkunft")) { watch.watchOrigin == .import ? "Import" : "manuell" }
+            td(.data("label", value: loc("Dienst", "Service"))) { watch.streamingService?.label ?? loc("unbekannt", "unknown") }
+            td(.data("label", value: loc("Herkunft", "Source"))) { watch.watchOrigin == .import ? "Import" : loc("manuell", "manual") }
             td {
                 let path = "/watches/\(watch.id?.uuidString ?? "")"
                 details(.class("history-edit")) {
-                    summary { "Bearbeiten" }
+                    summary { loc("Bearbeiten", "Edit") }
                     form(.class("watch-form"), .hx.post(path), .hx.target("closest tr"), .hx.swap(.outerHTML)) {
-                        label { "Datum"; input(.type(.date), .name("day"), .value(watch.watchedOn ?? today), .max(today), .required) }
+                        label { loc("Datum", "Date"); input(.type(.date), .name("day"), .value(watch.watchedOn ?? today), .max(today), .required) }
                         label {
-                            "Dienst"
+                            loc("Dienst", "Service")
                             select(.name("service")) {
-                                option(.value("")) { "unbekannt" }.attributes(.selected, when: watch.streamingService == nil)
+                                option(.value("")) { loc("unbekannt", "unknown") }.attributes(.selected, when: watch.streamingService == nil)
                                 for service in StreamingService.allCases {
                                     option(.value(service.rawValue)) { service.label }.attributes(.selected, when: service == watch.streamingService)
                                 }
                             }
                         }
-                        button(.type(.submit)) { "Speichern" }
+                        button(.type(.submit)) { loc("Speichern", "Save") }
                     }
                 }
-                button(.hx.delete(path), .hx.confirm("Diesen Eintrag löschen?"), .hx.target("closest tr"), .hx.swap(.outerHTML)) { "Löschen" }
+                button(.hx.delete(path), .hx.confirm(loc("Diesen Eintrag löschen?", "Delete this entry?")), .hx.target("closest tr"),
+                       .hx.swap(.outerHTML)) { loc("Löschen", "Delete") }
             }
         }
     }
@@ -69,7 +70,7 @@ struct HistoryRows: HTML {
         if let nextPage {
             tr(.id("more-row")) {
                 td(.custom(name: "colspan", value: "5")) {
-                    button(.hx.get("/history?page=\(nextPage)"), .hx.target("closest tr"), .hx.swap(.outerHTML)) { "Mehr laden" }
+                    button(.hx.get("/history?page=\(nextPage)"), .hx.target("closest tr"), .hx.swap(.outerHTML)) { loc("Mehr laden", "Load more") }
                 }
             }
         }

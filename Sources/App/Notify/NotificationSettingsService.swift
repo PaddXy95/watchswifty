@@ -15,9 +15,12 @@ struct NotificationSettings: Equatable, Sendable {
 /// Reads and saves System → Benachrichtigungen (notifications) in `app_settings`, and records the last daily pass.
 struct NotificationSettingsService {
     /// Validation message for an invalid time.
-    static let timeMessage = "Uhrzeit bitte als HH:MM angeben, z. B. 07:00."
+    static var timeMessage: String { loc("Uhrzeit bitte als HH:MM angeben, z. B. 07:00.", "Please enter the time as HH:MM, e.g. 07:00.") }
     /// Validation message for an invalid webhook address.
-    static let webhookURLMessage = "Webhook-Adresse: z. B. https://knot.example.lan/hook – ohne Benutzer, ?… und #…."
+    static var webhookURLMessage: String {
+        loc("Webhook-Adresse: z. B. https://knot.example.lan/hook – ohne Benutzer, ?… und #….",
+            "Webhook address: e.g. https://knot.example.lan/hook – without user, ?… and #….")
+    }
 
     /// The database holding `app_settings`.
     let db: any Database

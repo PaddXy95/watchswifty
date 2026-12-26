@@ -174,21 +174,30 @@ struct ImportEntryService {
     var maxTitles = ImportEntryService.maxTitles
 
     /// Error for a file without a recognizable header.
-    static let noHeaderMessage =
-        "Kein Standard-Import erkannt – erwartet wird eine CSV mit einer Kopfzeile, die „type“ und „title“ enthält."
+    static var noHeaderMessage: String {
+        loc("Kein Standard-Import erkannt – erwartet wird eine CSV mit einer Kopfzeile, die „type“ und „title“ enthält.",
+            "No standard import found – expected a CSV with a header line that contains “type” and “title”.")
+    }
     /// Error for a file without any usable title.
-    static let emptyMessage = "Die Datei enthält keine Titel."
+    static var emptyMessage: String {
+        loc("Die Datei enthält keine Titel.", "The file contains no titles.")
+    }
     /// Error for a JSON file that is no WatchSwifty export.
-    static let notAnExportMessage = "Die Datei ist kein WatchSwifty-Export."
+    static var notAnExportMessage: String {
+        loc("Die Datei ist kein WatchSwifty-Export.", "The file is not a WatchSwifty export.")
+    }
     /// Error for an export this server is too old for.
-    static let newerExportMessage =
-        "Der Export stammt aus einer neueren WatchSwifty-Version. Bitte aktualisiere zuerst diesen Server."
+    static var newerExportMessage: String {
+        loc("Der Export stammt aus einer neueren WatchSwifty-Version. Bitte aktualisiere zuerst diesen Server.",
+            "The export comes from a newer WatchSwifty version. Please update this server first.")
+    }
 
     /// Error for a file with more titles than allowed.
     /// - Parameter limit: The maximum number of titles.
-    /// - Returns: The German message.
+    /// - Returns: The localized message.
     static func tooManyTitlesMessage(limit: Int) -> String {
-        "Die Datei enthält mehr als \(limit.formatted(.number.locale(Locale(identifier: "de_DE")))) Titel – bitte in mehrere Dateien aufteilen."
+        loc("Die Datei enthält mehr als \(groupedThousands(limit)) Titel – bitte in mehrere Dateien aufteilen.",
+            "The file contains more than \(groupedThousands(limit)) titles – please split it into several files.")
     }
 
     /// A new upload replaces the user's earlier entries (watches already recorded stay).
@@ -230,7 +239,8 @@ struct ImportEntryService {
         }
         try await store(userID: userID, drafts: file.drafts)
         let username = await User.logName(id: userID, on: db)
-        db.logger.info("Export-Import von \(username): \(file.drafts.count) Titel, \(countLabel(file.skipped, "Eintrag", "Einträge")) übersprungen")
+        db.logger.info(.loc("Export-Import von \(username): \(file.drafts.count) Titel, \(countLabel(file.skipped, "Eintrag", "Einträge")) übersprungen",
+                           "Export import by \(username): \(countLabel(file.drafts.count, "title", "titles")), \(countLabel(file.skipped, "entry", "entries")) skipped"))
         return ImportUploadSummary(titles: file.drafts.count, skippedRows: file.skipped, isExport: true)
     }
 
@@ -264,7 +274,8 @@ struct ImportEntryService {
         let drafts = groupStandardImport(file.rows)
         try await store(userID: userID, drafts: drafts)
         let username = await User.logName(id: userID, on: db)
-        db.logger.info("Standard-Import von \(username): \(drafts.count) Titel, \(countLabel(file.skippedRows, "Zeile", "Zeilen")) übersprungen")
+        db.logger.info(.loc("Standard-Import von \(username): \(drafts.count) Titel, \(countLabel(file.skippedRows, "Zeile", "Zeilen")) übersprungen",
+                           "Standard import by \(username): \(countLabel(drafts.count, "title", "titles")), \(countLabel(file.skippedRows, "row", "rows")) skipped"))
         return ImportUploadSummary(titles: drafts.count, skippedRows: file.skippedRows)
     }
 

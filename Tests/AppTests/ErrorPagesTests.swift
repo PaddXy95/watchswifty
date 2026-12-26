@@ -104,7 +104,7 @@ struct ErrorPushURLTests {
     }
 
     @Test func originMessageUsesBrand() {
-        let (_, message) = HTMLErrorMiddleware.describe(Abort(.forbidden, reason: "Anfrage abgelehnt: Herkunft passt nicht zur Adresse."), path: "/x")
+        let (_, message) = HTMLErrorMiddleware.describe(OriginError.foreign, path: "/x")
         #expect(message.contains("WatchSwifty"))
         #expect(!message.contains("watchswifty"))
     }

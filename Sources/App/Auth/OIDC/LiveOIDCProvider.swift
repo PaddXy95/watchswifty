@@ -40,7 +40,8 @@ actor LiveOIDCProvider: OIDCProvider {
     func authorizationURL(state: String, nonce: String, codeChallenge: String) async throws -> URL {
         let discovery = try await discovery()
         guard var components = URLComponents(string: discovery.authorizationEndpoint) else {
-            throw OIDCError.misconfigured(logReason: "authorization_endpoint der Discovery ist keine URL")
+            throw OIDCError.misconfigured(logReason: loc("authorization_endpoint der Discovery ist keine URL",
+                                                         "authorization_endpoint in the discovery document is not a URL"))
         }
         components.queryItems = (components.queryItems ?? []) + [
             URLQueryItem(name: "response_type", value: "code"),
@@ -54,7 +55,7 @@ actor LiveOIDCProvider: OIDCProvider {
         ]
         // `+` is legal in a query but means a space to form decoders; encode it like the rest.
         components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
-        guard let url = components.url else { throw OIDCError.misconfigured(logReason: "Autorisierungs-URL ungültig") }
+        guard let url = components.url else { throw OIDCError.misconfigured(logReason: loc("Autorisierungs-URL ungültig", "Authorization URL invalid")) }
         return url
     }
 
@@ -113,27 +114,30 @@ actor LiveOIDCProvider: OIDCProvider {
             return cached.value
         }
         guard let url = URL(string: OIDCConfig.trimmed(config.issuer) + "/.well-known/openid-configuration") else {
-            throw OIDCError.misconfigured(logReason: "Der eingetragene Issuer ist keine URL")
+            throw OIDCError.misconfigured(logReason: loc("Der eingetragene Issuer ist keine URL", "The configured issuer is not a URL"))
         }
         let (status, body) = try await transport.get(url)
         guard status == 200 else {
             if status >= 500 { throw OIDCError.unreachable }
-            throw OIDCError.misconfigured(logReason: "Discovery antwortete mit HTTP \(status)")
+            throw OIDCError.misconfigured(logReason: loc("Discovery antwortete mit HTTP \(status)", "Discovery answered with HTTP \(status)"))
         }
         let discovery: OIDCDiscovery
         do {
             discovery = try JSONDecoder().decode(OIDCDiscovery.self, from: body)
         } catch {
-            throw OIDCError.misconfigured(logReason: "Discovery unvollständig (authorization_endpoint, token_endpoint, jwks_uri)")
+            throw OIDCError.misconfigured(logReason: loc("Discovery unvollständig (authorization_endpoint, token_endpoint, jwks_uri)",
+                                                         "Discovery document incomplete (authorization_endpoint, token_endpoint, jwks_uri)"))
         }
         guard OIDCConfig.trimmed(discovery.issuer) == OIDCConfig.trimmed(config.issuer) else {
             throw OIDCError.misconfigured(
-                logReason: "Discovery nennt einen anderen Issuer (\(discovery.issuer)) als eingetragen (\(config.issuer))")
+                logReason: loc("Discovery nennt einen anderen Issuer (\(discovery.issuer)) als eingetragen (\(config.issuer))",
+                               "The discovery document names another issuer (\(discovery.issuer)) than configured (\(config.issuer))"))
         }
         if let algs = discovery.idTokenSigningAlgValuesSupported, !algs.isEmpty,
            algs.allSatisfy({ !OIDCTokenValidator.allowedAlgorithms.contains($0) }) {
             if algs.contains(where: { $0.uppercased().hasPrefix("HS") }) { throw OIDCError.symmetricSigning }
-            throw OIDCError.misconfigured(logReason: "Keine unterstützte Signatur in id_token_signing_alg_values_supported: \(algs)")
+            throw OIDCError.misconfigured(logReason: loc("Keine unterstützte Signatur in id_token_signing_alg_values_supported: \(algs)",
+                                                         "No supported signature in id_token_signing_alg_values_supported: \(algs)"))
         }
         cachedDiscovery = (discovery, now())
         return discovery
@@ -153,7 +157,7 @@ actor LiveOIDCProvider: OIDCProvider {
     ///   `.misconfigured` for an invalid URL, an unreadable JWKS or one without usable keys.
     private func keys(_ discovery: OIDCDiscovery) async throws -> OIDCKeySet {
         if let keySet { return keySet }
-        guard let url = URL(string: discovery.jwksURI) else { throw OIDCError.misconfigured(logReason: "jwks_uri ist keine URL") }
+        guard let url = URL(string: discovery.jwksURI) else { throw OIDCError.misconfigured(logReason: loc("jwks_uri ist keine URL", "jwks_uri is not a URL")) }
         let status: UInt
         let body: Data
         do {
@@ -165,7 +169,7 @@ actor LiveOIDCProvider: OIDCProvider {
         guard status == 200 else {
             dropDiscovery()
             if status >= 500 { throw OIDCError.unreachable }
-            throw OIDCError.failed(logReason: "JWKS antwortete mit HTTP \(status)")
+            throw OIDCError.failed(logReason: loc("JWKS antwortete mit HTTP \(status)", "JWKS answered with HTTP \(status)"))
         }
         let loaded = try await OIDCKeySet.from(jwks: body)
         keySet = loaded
@@ -197,7 +201,7 @@ actor LiveOIDCProvider: OIDCProvider {
     /// - Throws: `OIDCError.unreachable` for network errors and HTTP 5xx, `.failed` for other statuses or a response
     ///   without `id_token`, `.misconfigured` for an invalid endpoint or no supported client authentication.
     private func tokenRequest(_ discovery: OIDCDiscovery, code: String, codeVerifier: String) async throws -> String {
-        guard let url = URL(string: discovery.tokenEndpoint) else { throw OIDCError.misconfigured(logReason: "token_endpoint ist keine URL") }
+        guard let url = URL(string: discovery.tokenEndpoint) else { throw OIDCError.misconfigured(logReason: loc("token_endpoint ist keine URL", "token_endpoint is not a URL")) }
         var fields = [
             "grant_type": "authorization_code",
             "code": code,
@@ -212,7 +216,8 @@ actor LiveOIDCProvider: OIDCProvider {
             fields["client_id"] = config.clientID
             fields["client_secret"] = config.clientSecret
         } else {
-            throw OIDCError.misconfigured(logReason: "Token-Endpunkt bietet weder client_secret_basic noch client_secret_post an")
+            throw OIDCError.misconfigured(logReason: loc("Token-Endpunkt bietet weder client_secret_basic noch client_secret_post an",
+                                                         "The token endpoint offers neither client_secret_basic nor client_secret_post"))
         }
         let status: UInt
         let body: Data
@@ -225,12 +230,13 @@ actor LiveOIDCProvider: OIDCProvider {
         guard status == 200 else {
             if status == 404 { dropDiscovery() }
             if status >= 500 { throw OIDCError.unreachable }
-            let code = (try? JSONDecoder().decode(TokenError.self, from: body))?.error ?? "unbekannt"
+            let code = (try? JSONDecoder().decode(TokenError.self, from: body))?.error ?? loc("unbekannt", "unknown")
             // Only the OAuth error code is kept: descriptions may repeat the authorization code.
-            throw OIDCError.failed(logReason: "Token-Endpunkt antwortete mit HTTP \(status) (\(code.prefix(40)))")
+            throw OIDCError.failed(logReason: loc("Token-Endpunkt antwortete mit HTTP \(status) (\(code.prefix(40)))",
+                                                  "The token endpoint answered with HTTP \(status) (\(code.prefix(40)))"))
         }
         guard let idToken = (try? JSONDecoder().decode(TokenResponse.self, from: body))?.id_token, !idToken.isEmpty else {
-            throw OIDCError.failed(logReason: "Token-Antwort ohne id_token")
+            throw OIDCError.failed(logReason: loc("Token-Antwort ohne id_token", "Token response without id_token"))
         }
         return idToken
     }

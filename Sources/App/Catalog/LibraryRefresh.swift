@@ -46,6 +46,18 @@ func libraryRefreshTitles(userID: UUID, on db: any Database) async throws -> [Ti
     }
 }
 
+/// How many of the titles that ``LibraryRefreshWorker`` reloads are still in another language than the server's.
+/// - Parameters:
+///   - userID: The user.
+///   - current: The server's catalog language; nil counts nothing.
+///   - db: The database to read from.
+/// - Returns: The number of titles.
+/// - Throws: Database errors.
+func titlesInOtherLanguage(userID: UUID, current: String?, on db: any Database) async throws -> Int {
+    guard current != nil else { return 0 }
+    return try await libraryRefreshTitles(userID: userID, on: db).count { $0.isInOtherLanguage(than: current) }
+}
+
 /// Reloads all titles of a user from TMDB in the background with the user's own token, one run per user at a time
 /// (Konto → „Alle Daten von TMDB neu laden“ and `POST /v1/library/refresh`).
 actor LibraryRefreshWorker {
@@ -142,7 +154,7 @@ actor LibraryRefreshWorker {
                 states[userID]?.error = TMDBError.unauthorized.description
                 break
             } catch {
-                logger.warning("TMDB-Neuladen für \(title.name) fehlgeschlagen: \(error)")
+                logger.warning(.loc("TMDB-Neuladen für \(title.name) fehlgeschlagen: \(error)", "Reloading \(title.name) from TMDB failed: \(error)"))
                 states[userID]?.done += 1
                 states[userID]?.failed += 1
             }
@@ -151,7 +163,8 @@ actor LibraryRefreshWorker {
         states[userID]?.finishedAt = .now
         tasks[userID] = nil
         if let state = states[userID] {
-            logger.info("Alle Daten neu laden für \(username): \(state.done) von \(state.total) Titeln, \(state.failed) fehlgeschlagen\(state.done < state.total ? ", abgebrochen" : "")")
+            logger.info(.loc("Alle Daten neu laden für \(username): \(state.done) von \(state.total) Titeln, \(state.failed) fehlgeschlagen\(state.done < state.total ? ", abgebrochen" : "")",
+                            "Reload all data for \(username): \(state.done) of \(countLabel(state.total, "title", "titles")), \(state.failed) failed\(state.done < state.total ? ", canceled" : "")"))
         }
         if requeued > 0 { await matching.kick() }
     }

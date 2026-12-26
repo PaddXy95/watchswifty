@@ -103,16 +103,16 @@ struct ColumnChart: HTML {
 ///
 /// Up to two hours the top is 30, 60 or 120 minutes; above, a number of hours from a fixed list of round values.
 /// - Parameter maxMinutes: Largest value to show.
-/// - Returns: The axis maximum in minutes and the German labels for 50 % and 100 %.
+/// - Returns: The axis maximum in minutes and the labels for 50 % and 100 %.
 func minutesAxis(maxMinutes: Int) -> (max: Int, half: String, full: String) {
     guard maxMinutes > 120 else {
         let top = [30, 60, 120].first { $0 >= maxMinutes } ?? 120
-        return (top, "\(top / 2) Min.", top >= 60 ? "\(top / 60) Std." : "\(top) Min.")
+        return (top, loc("\(top / 2) Min.", "\(top / 2) min"), top >= 60 ? loc("\(top / 60) Std.", "\(top / 60) h") : loc("\(top) Min.", "\(top) min"))
     }
     let hours = (maxMinutes + 59) / 60
     let top = [4, 6, 10, 20, 40, 60, 100, 200, 400, 600, 1000, 2000, 4000, 6000, 10000].first { $0 >= hours }
         ?? (hours + 1) / 2 * 2
-    return (top * 60, "\(groupedThousands(top / 2)) Std.", "\(groupedThousands(top)) Std.")
+    return (top * 60, loc("\(groupedThousands(top / 2)) Std.", "\(groupedThousands(top / 2)) h"), loc("\(groupedThousands(top)) Std.", "\(groupedThousands(top)) h"))
 }
 
 /// Value axis for counts: the next even number (at least 2).
@@ -132,16 +132,16 @@ struct TimeChart: HTML {
 
     /// Tooltip of a bar: total time, then episodes and movies with their times, or „nichts gesehen“ (nothing watched).
     /// - Parameter bar: The bar to describe.
-    /// - Returns: The German tooltip text.
+    /// - Returns: The tooltip text.
     private func title(_ bar: ChartBar) -> String {
         let total = bar.seriesMinutes + bar.movieMinutes
-        guard bar.episodes + bar.movies > 0 else { return "\(bar.label): nichts gesehen" }
+        guard bar.episodes + bar.movies > 0 else { return loc("\(bar.label): nichts gesehen", "\(bar.label): nothing watched") }
         var parts: [String] = []
         if bar.episodes > 0 {
-            parts.append("\(groupedThousands(bar.episodes)) \(bar.episodes == 1 ? "Folge" : "Folgen") (\(formatDuration(minutes: bar.seriesMinutes)))")
+            parts.append("\(countLabel(bar.episodes, loc("Folge", "episode"), loc("Folgen", "episodes"))) (\(formatDuration(minutes: bar.seriesMinutes)))")
         }
         if bar.movies > 0 {
-            parts.append("\(groupedThousands(bar.movies)) \(bar.movies == 1 ? "Film" : "Filme") (\(formatDuration(minutes: bar.movieMinutes)))")
+            parts.append("\(countLabel(bar.movies, loc("Film", "movie"), loc("Filme", "movies"))) (\(formatDuration(minutes: bar.movieMinutes)))")
         }
         return "\(bar.label): \(formatDuration(minutes: total)) · " + parts.joined(separator: ", ")
     }
@@ -152,7 +152,7 @@ struct TimeChart: HTML {
             ChartColumn(label: bar.label, segments: [.init(value: bar.seriesMinutes, cssClass: "seg-series"),
                                                      .init(value: bar.movieMinutes, cssClass: "seg-movies")],
                         title: title(bar))
-        }, axisMax: axis.max, tickLabels: (axis.half, axis.full), label: perYear ? "Zeit pro Jahr" : "Zeit pro Monat")
+        }, axisMax: axis.max, tickLabels: (axis.half, axis.full), label: perYear ? loc("Zeit pro Jahr", "Time per year") : loc("Zeit pro Monat", "Time per month"))
     }
 }
 
@@ -168,16 +168,16 @@ struct RatingChart: HTML {
             + ratings.filter { $0.rating == nil }
         let axis = countAxis(maxCount: ordered.map { $0.movies + $0.series }.max() ?? 0)
         ColumnChart(columns: ordered.map { bucket in
-            let label = bucket.rating.map { "★ \($0)" } ?? "ohne"
+            let label = bucket.rating.map { "★ \($0)" } ?? loc("ohne", "none")
             var parts: [String] = []
-            if bucket.movies > 0 { parts.append("\(groupedThousands(bucket.movies)) \(bucket.movies == 1 ? "Film" : "Filme")") }
-            if bucket.series > 0 { parts.append("\(groupedThousands(bucket.series)) \(bucket.series == 1 ? "Serie" : "Serien")") }
-            let detail = parts.isEmpty ? "keine Titel" : parts.joined(separator: ", ")
+            if bucket.movies > 0 { parts.append(countLabel(bucket.movies, loc("Film", "movie"), loc("Filme", "movies"))) }
+            if bucket.series > 0 { parts.append(countLabel(bucket.series, loc("Serie", "series"), loc("Serien", "series"))) }
+            let detail = parts.isEmpty ? loc("keine Titel", "no titles") : parts.joined(separator: ", ")
                 + (bucket.minutes > 0 ? " · \(formatDuration(minutes: bucket.minutes))" : "")
             return ChartColumn(label: label, segments: [.init(value: bucket.series, cssClass: "seg-series"),
                                                         .init(value: bucket.movies, cssClass: "seg-movies")],
-                               title: "\(bucket.rating.map { "★ \($0)" } ?? "ohne Bewertung"): \(detail)")
-        }, axisMax: axis.max, tickLabels: (axis.half, axis.full), label: "Titel nach Bewertung")
+                               title: "\(bucket.rating.map { "★ \($0)" } ?? loc("ohne Bewertung", "not rated")): \(detail)")
+        }, axisMax: axis.max, tickLabels: (axis.half, axis.full), label: loc("Titel nach Bewertung", "Titles by rating"))
     }
 }
 
@@ -198,7 +198,7 @@ struct ServiceBars: HTML {
         if services.count > Self.visible {
             let more = services.count - Self.visible
             details(.class("service-more")) {
-                summary { more == 1 ? "1 weiterer Dienst" : "\(more) weitere Dienste" }
+                summary { more == 1 ? loc("1 weiterer Dienst", "1 more service") : loc("\(more) weitere Dienste", "\(more) more services") }
                 div(.class("service-bars service-shares")) {
                     for share in services.dropFirst(Self.visible) { ServiceRow(share: share, total: total, largest: largest) }
                 }
@@ -220,16 +220,16 @@ struct ServiceRow: HTML {
         let percent = total > 0 ? Int((Double(share.minutes) / Double(total) * 100).rounded()) : 0
         div(.class("service-row")) {
             span(.class("service-name")) {
-                share.service?.label ?? "ohne Dienst"
-                let counts = (share.episodes > 0 ? [countLabel(share.episodes, "Folge", "Folgen")] : [])
-                    + (share.movies > 0 ? [countLabel(share.movies, "Film", "Filme")] : [])
+                share.service?.label ?? loc("ohne Dienst", "no service")
+                let counts = (share.episodes > 0 ? [countLabel(share.episodes, loc("Folge", "episode"), loc("Folgen", "episodes"))] : [])
+                    + (share.movies > 0 ? [countLabel(share.movies, loc("Film", "movie"), loc("Filme", "movies"))] : [])
                 if !counts.isEmpty { span(.class("service-counts")) { counts.joined(separator: " · ") } }
             }
             span(.class("bar"), .custom(name: "aria-hidden", value: "true")) {
                 span(.class("bar-fill"),
                      .style("width: \(largest > 0 && share.minutes > 0 ? max(1, Int((Double(share.minutes) / Double(largest) * 100).rounded())) : 0)%")) {}
             }
-            span(.class("service-value")) { "\(formatDuration(minutes: share.minutes)) · \(percent) %" }
+            span(.class("service-value")) { "\(formatDuration(minutes: share.minutes)) · \(percentText(percent))" }
         }
     }
 }
@@ -292,8 +292,8 @@ struct GenreBars: HTML {
                 div(.class("service-row")) {
                     span(.class("service-name")) {
                         stat.genre.label
-                        let counts = (stat.series > 0 ? [countLabel(stat.series, "Serie", "Serien")] : [])
-                            + (stat.movies > 0 ? [countLabel(stat.movies, "Film", "Filme")] : [])
+                        let counts = (stat.series > 0 ? [countLabel(stat.series, loc("Serie", "series"), loc("Serien", "series"))] : [])
+                            + (stat.movies > 0 ? [countLabel(stat.movies, loc("Film", "movie"), loc("Filme", "movies"))] : [])
                         if !counts.isEmpty { span(.class("service-counts")) { counts.joined(separator: " · ") } }
                     }
                     span(.class("bar bar-split"), .custom(name: "aria-hidden", value: "true")) {

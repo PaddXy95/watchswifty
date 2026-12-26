@@ -2,40 +2,40 @@ import Foundation
 
 /// One genre list for series and movies (spec `2026-11-13-feedback-round-design.md` §7). TMDB keeps separate lists
 /// with mixed series genres („Action & Adventure“); those are split, so a filter or statistic counts both kinds alike.
-/// Raw values are stable keys (stored in `titles.genres`, sent by the App API); labels are German.
+/// Raw values are stable keys (stored in `titles.genres`, sent by the App API); labels are localized.
 enum Genre: String, CaseIterable, Sendable {
     case action, adventure, animation, comedy, crime, documentary, drama, family, fantasy, history, horror, music,
          mystery, romance, scienceFiction = "science_fiction", tvMovie = "tv_movie", thriller, war, western,
          kids, news, reality, soap, talk, politics
 
-    /// German display label of the genre.
+    /// Localized display label of the genre.
     var label: String {
         switch self {
         case .action: "Action"
-        case .adventure: "Abenteuer"
+        case .adventure: loc("Abenteuer", "Adventure")
         case .animation: "Animation"
-        case .comedy: "Komödie"
-        case .crime: "Krimi"
-        case .documentary: "Dokumentation"
+        case .comedy: loc("Komödie", "Comedy")
+        case .crime: loc("Krimi", "Crime")
+        case .documentary: loc("Dokumentation", "Documentary")
         case .drama: "Drama"
-        case .family: "Familie"
+        case .family: loc("Familie", "Family")
         case .fantasy: "Fantasy"
-        case .history: "Historie"
+        case .history: loc("Historie", "History")
         case .horror: "Horror"
-        case .music: "Musik"
+        case .music: loc("Musik", "Music")
         case .mystery: "Mystery"
-        case .romance: "Liebesfilm"
-        case .scienceFiction: "Science-Fiction"
-        case .tvMovie: "TV-Film"
+        case .romance: loc("Liebesfilm", "Romance")
+        case .scienceFiction: loc("Science-Fiction", "Science fiction")
+        case .tvMovie: loc("TV-Film", "TV movie")
         case .thriller: "Thriller"
-        case .war: "Krieg"
+        case .war: loc("Krieg", "War")
         case .western: "Western"
-        case .kids: "Kinder"
-        case .news: "Nachrichten"
+        case .kids: loc("Kinder", "Kids")
+        case .news: loc("Nachrichten", "News")
         case .reality: "Reality"
         case .soap: "Soap"
         case .talk: "Talk"
-        case .politics: "Politik"
+        case .politics: loc("Politik", "Politics")
         }
     }
 
@@ -60,14 +60,11 @@ enum Genre: String, CaseIterable, Sendable {
         return result
     }
 
-    /// Locale used to sort genre labels (German collation for umlauts).
-    private static let collation = Locale(identifier: "de_DE")
-
-    /// Sorts genres by their German label.
+    /// Sorts genres by their label.
     /// - Parameter genres: The genres to sort.
     /// - Returns: The genres in label order.
     static func sortedByLabel(_ genres: some Sequence<Genre>) -> [Genre] {
-        genres.sorted { $0.label.compare($1.label, locale: collation) == .orderedAscending }
+        genres.sorted { inNameOrder($0.label, $1.label) == .orderedAscending }
     }
 }
 

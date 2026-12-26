@@ -24,6 +24,13 @@ struct NetflixTitleParserTests {
         #expect(parseNetflixTitle(raw) == expected)
     }
 
+    @Test func parsesEnglishMarkers() {
+        #expect(parseNetflixTitle("Show: Chapter 2: Title") == .episode(show: "Show", season: 2, episodeTitle: "Title"))
+        #expect(parseNetflixTitle("Show: Book 3: Title") == .episode(show: "Show", season: 3, episodeTitle: "Title"))
+        #expect(parseNetflixTitle("Show: Miniseries: Title") == .episode(show: "Show", season: nil, episodeTitle: "Title"))
+        #expect(parseNetflixTitle("The Book 3") == .movie(title: "The Book 3"))
+    }
+
     @Test func markerAsLastSegmentIsNotASplit() {
         // "Teil 1" at the end belongs to the episode title, there is nothing after it.
         #expect(parseNetflixTitle("Film: Teil 1") == .episode(show: "Film", season: nil, episodeTitle: "Teil 1"))

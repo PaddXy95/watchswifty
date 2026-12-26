@@ -13,7 +13,7 @@ struct UpgradeTests {
     static let fixtureTokenKey = "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA="
 
     /// Copies the fixture of `version` to a temporary file and runs `test` on an app configured with it.
-    func withUpgradedApp(from version: String, _ test: (Application) async throws -> Void) async throws {
+    func withUpgradedApp(from version: String, tmdbLanguage: String = "de-DE", _ test: (Application) async throws -> Void) async throws {
         let fixture = try #require(Bundle.module.url(forResource: version, withExtension: "sqlite",
                                                      subdirectory: "Fixtures/upgrade"))
         let path = FileManager.default.temporaryDirectory
@@ -24,6 +24,7 @@ struct UpgradeTests {
         }
         var config = AppConfig.testing
         config.databasePath = path
+        config.tmdbLanguage = tmdbLanguage
         config.tokenKey = Self.fixtureTokenKey
         try await withTestApp(config: config, test)
     }
@@ -59,6 +60,22 @@ struct UpgradeTests {
             let withCandidates = try await NetflixMapping.query(on: app.db).filter(\.$candidates != nil).all()
             #expect(!withCandidates.isEmpty)
             #expect(withCandidates.allSatisfy { $0.candidatesAt != nil })
+        }
+    }
+
+    @Test func v010TitlesCountAsGerman() async throws {
+        try await withUpgradedApp(from: "v0.1.0") { app in
+            let titles = try await Title.query(on: app.db).all()
+            #expect(titles.allSatisfy { $0.language == "de" })
+            #expect(!titles.contains { $0.isInOtherLanguage(than: "de") })
+            #expect(titles.allSatisfy { $0.isInOtherLanguage(than: "en") })
+        }
+    }
+
+    @Test(arguments: ["de-DE", "en-US"]) func v010UsersKeepGermany(tag: String) async throws {
+        try await withUpgradedApp(from: "v0.1.0", tmdbLanguage: tag) { app in
+            let regions = try await User.query(on: app.db).all().map(\.watchRegion)
+            #expect(regions == ["DE", "DE", "DE"])
         }
     }
 

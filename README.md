@@ -10,7 +10,7 @@
 
 A self-hosted tracker for series and movies. Mark episodes and movies as watched, rate and comment on them, import
 your Netflix history and always see the next episode to watch, for yourself or a small group of people. One Docker
-container, one SQLite file, data from TMDB. The web UI is in German; apps such as
+container, one SQLite file, data from TMDB, in English or German. Apps such as
 [WatchSwifty for iOS](https://github.com/PaddXy95/watchswifty-ios) use its JSON API.
 
 ## Features
@@ -23,13 +23,12 @@ container, one SQLite file, data from TMDB. The web UI is in German; apps such a
 - **Tracking by hand:** search series and movies, mark episodes as watched (with date and streaming service), rate
   them 1–10, private comments on series, seasons and movies
 - **History and library** with synopsis, genres (library filter) and links to TMDB, IMDb, Rotten Tomatoes and SeriesGraph
-- **Später ansehen (watch later):** a list of titles to watch, filled from the search; a title leaves it once you
-  start watching
+- **Watch later:** a list of titles to watch, filled from the search; a title leaves it once you start watching
 - **Where it streams:** each series and movie shows its subscription, free, rent and buy offers in your country, with
   your own streaming services first (data by [JustWatch](https://www.justwatch.com) via TMDB)
-- **Statistics:** movies, series, episodes and time watched, in total, per year and month, by rating, service and genre;
-  longest and most watched series, movies and episodes; a **Jahresrückblick** (year in review) per year with records,
-  top lists and highlights
+- **Statistics:** movies, series, episodes and time watched, in total, per year and month, by rating, service and
+  genre; longest and most watched series, movies and episodes; a **year in review** per year with records, top lists
+  and highlights
 - **Several users** with separate data; the admin creates accounts or invites people by mail
 - **Single sign-on (optional)** through your own OpenID Connect provider
 - **Mail (optional)** for invitations, password resets and new devices, for example through
@@ -38,6 +37,7 @@ container, one SQLite file, data from TMDB. The web UI is in German; apps such a
   arrive at one of your streaming services, by mail or through a
   [KNot](https://github.com/nexus421/KNot) webhook, once a day at a time the admin chooses
 - **App API** (`/api/v1`, OpenAPI) with device tokens and a Swift client library
+- **English and German:** pages, mails, API messages and the log follow the language you set for the server
 - Secrets such as TMDB tokens and mail settings are encrypted at rest
 
 ## Quick start
@@ -46,7 +46,7 @@ Requires Docker with Compose. Every user needs a free [TMDB token](docs/tmdb.md)
 
 Copy `docker-compose.yml` and `.env.example` from this repository into a folder on your server and rename
 `.env.example` to `.env`. Fill in `TOKEN_KEY` (output of the first command, keep it somewhere safe) and
-`ADMIN_PASSWORD`, then start:
+`ADMIN_PASSWORD`, set `TMDB_LANGUAGE` to `en-US` for English (the default is German), then start:
 
 ```bash
 openssl rand -base64 32
@@ -60,8 +60,8 @@ chmod 600 .env
 docker compose up -d
 ```
 
-Open `http://<server>:8080`, sign in as the admin and paste your TMDB token under **Konto** (account). For HTTPS, put a
-reverse proxy in front, see [Installation](docs/installation.md#reverse-proxy-https).
+Open `http://<server>:8080`, sign in as the admin and paste your TMDB token under **Account** (Konto). For HTTPS, put
+a reverse proxy in front, see [Installation](docs/installation.md#reverse-proxy-https).
 
 ## Documentation
 

@@ -11,7 +11,10 @@ struct ImportController {
     struct AssignInput: Content { var episodeID: UUID }
 
     /// Error shown when the upload is not a Netflix viewing history.
-    static let notNetflixMessage = "Das ist keine Netflix-Wiedergabeaktivität (erwartet wird die Kopfzeile „Title,Date“)."
+    static var notNetflixMessage: String {
+        loc("Das ist keine Netflix-Wiedergabeaktivität (erwartet wird die Kopfzeile „Title,Date“).",
+                                       "This is not a Netflix viewing history (expected the header line “Title,Date”).")
+    }
     /// How many of the newest unmatched rows the page lists.
     static let unmatchedLimit = ImportStateService.unmatchedLimit
 
@@ -57,14 +60,14 @@ struct ImportController {
             HTMLResponse(status: .unprocessableEntity, ImportPage(navContext: nav, summary: nil, error: message, state: try await state(req)))
         }
         guard let text = String(data: Data(input.file.data.readableBytesView), encoding: .utf8) else {
-            return try await failure("Die Datei ist nicht UTF-8-kodiert.")
+            return try await failure(loc("Die Datei ist nicht UTF-8-kodiert.", "The file is not UTF-8 encoded."))
         }
         do {
             let summary = try await ImportService(db: req.db).ingest(text: text, filename: input.file.filename, userID: try req.userID)
             await req.application.matchingWorker.kick()
             return HTMLResponse(ImportPage(navContext: nav, summary: summary, error: nil, state: try await state(req)))
         } catch let error as NetflixCSVError {
-            return try await failure(error.germanMessage)
+            return try await failure(error.message)
         }
     }
 

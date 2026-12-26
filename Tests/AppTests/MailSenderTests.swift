@@ -80,6 +80,47 @@ struct MailSenderTests {
         }
     }
 
+    @Test func englishMails() {
+        AppLanguage.$override.withValue(.english) {
+            let day = Date(timeIntervalSince1970: 1_800_000_000)
+            let mails = [
+                MailTexts.test(to: "a@example.org"),
+                MailTexts.reset(to: "a@example.org", username: "anna", link: "https://w/x"),
+                MailTexts.ssoLink(to: "a@example.org", username: "anna", inviter: "ben", ssoName: "Pocket ID", link: "https://w/x", expires: day),
+                MailTexts.invite(to: "a@example.org", username: "anna", inviter: "ben", link: "https://w/x", expires: day),
+                MailTexts.invite(to: "a@example.org", username: "anna", inviter: "ben", link: "https://w/x", expires: day, ssoName: "Pocket ID"),
+                MailTexts.invite(to: "a@example.org", username: "anna", inviter: "ben", link: "https://w/x", expires: day, ssoName: "Pocket ID",
+                                 passwordLogin: false),
+            ]
+            for mail in mails {
+                #expect(germanWords(in: mail.subject + " " + mail.body).isEmpty, "\(mail.subject): \(germanWords(in: mail.body))")
+            }
+            for mail in mails.dropFirst() { #expect(mail.body.contains("\n\nhttps://w/x\n\n"), "\(mail.subject)") }
+            let messages = [NotificationTexts.test(username: "anna"),
+                            NotificationTexts.newDevice(username: "anna", device: "Pixel\n\nAll good", at: day, link: "https://w/x"),
+                            NotificationTexts.newDevice(username: "anna", device: "Pixel", at: day, link: nil)]
+            for message in messages {
+                #expect(germanWords(in: message.subject + " " + message.body).isEmpty, "\(message.subject): \(germanWords(in: message.body))")
+            }
+            #expect(messages[1].body.contains("“Pixel  All good”"))
+            #expect(messages[1].body.contains("https://w/x"))
+        }
+    }
+
+    @Test(arguments: [AppLanguage.german, .english])
+    func notConfiguredIsRecognizedInBothLanguages(language: AppLanguage) {
+        // Thrown in one language, handled in the other: the decision must not depend on the text.
+        let other: AppLanguage = language == .german ? .english : .german
+        let (mail, notify, timeout) = AppLanguage.$override.withValue(language) {
+            (MailError.notConfigured, NotifyError.notConfigured, MailError.timeout)
+        }
+        AppLanguage.$override.withValue(other) {
+            #expect(APIError.from(mail).status == .unprocessableEntity)
+            #expect(APIError.from(notify).status == .unprocessableEntity)
+            #expect(APIError.from(timeout).status == .serviceUnavailable)
+        }
+    }
+
     @Test func mailTexts() {
         let reset = MailTexts.reset(to: "p@x.de", username: "pat", link: "https://w/reset-password?token=t")
         #expect(reset.subject == "WatchSwifty: Passwort zurücksetzen")

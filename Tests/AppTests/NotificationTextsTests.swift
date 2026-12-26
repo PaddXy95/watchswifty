@@ -23,6 +23,21 @@ struct NotificationTextsTests {
                                          baseURL: nil).subject == "WatchSwifty: 1 Folge heute")
     }
 
+    @Test func englishDigest() {
+        let items = [item("Dark", tmdbID: 1, 1, 1, name: "Secrets", airDate: Self.today, [.today]),
+                     item("Dark", tmdbID: 1, 1, 2, name: "Lies", airDate: "2026-11-08", [.soon]),
+                     item("Dark", tmdbID: 1, 1, 3, name: "Ghosts", airDate: "2026-11-10", [.soon])]
+        let message = AppLanguage.$override.withValue(.english) {
+            NotificationTexts.digest(username: "anna", items: items, available: [Self.dune], today: Self.today, baseURL: nil)
+        }
+        #expect(message.subject == "WatchSwifty: 1 episode today, 2 episodes in the next few days, 1 title now available")
+        for text in ["Hello anna,", "Today:", "In the next few days:", "S01E01 “Secrets”", "(tomorrow)", "(in 3 days)", "Now on your services:",
+                     "Turn this off under “Account → Notifications”.", "Best regards\nWatchSwifty"] {
+            #expect(message.body.contains(text), "\(text)")
+        }
+        #expect(germanWords(in: message.body).isEmpty, "\(germanWords(in: message.body))")
+    }
+
     @Test func bodyGroupsBySeriesAndSection() {
         let items = [
             item("the Expanse", tmdbID: 2, 3, 1, name: "Neu", airDate: nil, [.announced]),

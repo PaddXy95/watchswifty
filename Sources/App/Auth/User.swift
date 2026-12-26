@@ -25,7 +25,7 @@ final class User: Model, @unchecked Sendable {
     @OptionalField(key: "notify_today") var notifyToday: Bool?
     /// When „neu angekündigt“ was last switched on: only episodes first seen later count.
     @OptionalField(key: "notify_announced_since") var notifyAnnouncedSince: Date?
-    /// Country for streaming availability (ISO 3166-1, e.g. „DE“); nil = `DE`.
+    /// Country for streaming availability (ISO 3166-1, e.g. „DE“), set when the account is created; nil = `DE`.
     @OptionalField(key: "watch_region") var watchRegion: String?
     /// Notify when a title on „Später ansehen“ becomes available at one of the user's services; nil = off.
     @OptionalField(key: "notify_available") var notifyAvailable: Bool?

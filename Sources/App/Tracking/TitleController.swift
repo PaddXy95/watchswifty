@@ -303,7 +303,8 @@ struct TitleController {
             let userID = try req.userID
             try await req.watches.setComment(userID: userID, titleID: title.requireID(), comment: comment)
             let saved = try await findEntry(req, userID: userID, titleID: title.requireID())?.comment
-            let (id, label) = kind == .tv ? ("series-comment", "Kommentar zur Serie") : ("movie-comment", "Kommentar zum Film")
+            let (id, label) = kind == .tv ? ("series-comment", loc("Kommentar zur Serie", "Comment on the series")) : ("movie-comment", loc("Kommentar zum Film",
+                "Comment on the movie"))
             return HTMLResponse(CommentBox(id: id, action: "/\(kind.rawValue)/\(title.tmdbID)/comment", caption: label, comment: saved, saved: true))
         }
     }
@@ -321,7 +322,7 @@ struct TitleController {
             try await req.watches.setSeasonComment(userID: userID, titleID: title.requireID(), season: season, comment: comment)
             let saved = try await req.watches.seasonComments(userID: userID, titleID: title.requireID())[season]
             return HTMLResponse(CommentBox(id: "season-comment-\(season)", action: "/tv/\(title.tmdbID)/seasons/\(season)/comment",
-                                           caption: "Kommentar zur Staffel", comment: saved, saved: true))
+                                           caption: loc("Kommentar zur Staffel", "Comment on the season"), comment: saved, saved: true))
         }
     }
 
@@ -378,7 +379,7 @@ struct TitleController {
                     try await req.availability.refresh(title, tmdb: req.tmdb)
                     try await AvailabilityNoticeService(db: req.db).reconcile(titleID: titleID)
                 } catch let error as TMDBError {
-                    fetchError = "Abfrage bei TMDB fehlgeschlagen: \(error)"
+                    fetchError = loc("Abfrage bei TMDB fehlgeschlagen: \(error)", "The TMDB request failed: \(error)")
                 }
             }
             let onList = try await req.watchLater.contains(userID: try req.userID, titleID: titleID)
@@ -453,7 +454,7 @@ struct TitleController {
     private func serviceChoice(_ req: Request, _ raw: String?, userID: UUID, titleID: UUID) async throws -> StreamingService? {
         guard let raw else { return try await req.watches.lastService(userID: userID, titleID: titleID) }
         if raw.isEmpty { return nil }
-        guard let service = StreamingService(rawValue: raw) else { throw Abort(.badRequest, reason: "Unbekannter Dienst") }
+        guard let service = StreamingService(rawValue: raw) else { throw Abort(.badRequest, reason: loc("Unbekannter Dienst", "Unknown service")) }
         return service
     }
 

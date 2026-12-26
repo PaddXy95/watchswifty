@@ -17,7 +17,7 @@ struct RatingControl: HTML {
         form(.id("rating"), .class("rating-control"), .hx.post("/\(kind.rawValue)/\(tmdbID)/rating"),
              .hx.trigger(.event(.change)), .hx.swap(.outerHTML)) {
             label {
-                "Bewertung "
+                loc("Bewertung ", "Rating ")
                 select(.name("rating")) {
                     option(.value("")) { "–" }.attributes(.selected, when: rating == nil)
                     for value in 1...10 {

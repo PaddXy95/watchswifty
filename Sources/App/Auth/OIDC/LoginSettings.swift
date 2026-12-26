@@ -36,7 +36,8 @@ final class LoginSettingsStore: Sendable {
             settings.oidc = stored.config
             settings.passwordLogin = forced || stored.passwordLogin
         case .unreadable:
-            logger.warning("OIDC-Einstellungen nicht lesbar (Server-Schlüssel geändert?) – SSO ist aus, Passwort-Login an.")
+            logger.warning(.loc("OIDC-Einstellungen nicht lesbar (Server-Schlüssel geändert?) – SSO ist aus, Passwort-Login an.",
+                               "OIDC settings not readable (server key changed?) – SSO is off, password sign-in is on."))
         case .notConfigured:
             break
         }

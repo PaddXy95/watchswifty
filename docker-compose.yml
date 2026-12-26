@@ -14,6 +14,7 @@ services:
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       TZ: ${TZ:-Europe/Berlin}
+      # Language of the app and of the titles from TMDB: de-DE = German, en-US = English.
       TMDB_LANGUAGE: ${TMDB_LANGUAGE:-de-DE}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       # Only needed behind a reverse proxy, for example https://watch.example.lan

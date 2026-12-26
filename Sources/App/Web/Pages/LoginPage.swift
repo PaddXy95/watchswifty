@@ -24,32 +24,32 @@ struct LoginPage: HTML {
     }
 
     var body: some HTML {
-        PageLayout(title: "Anmelden", nav: nil) {
+        PageLayout(title: loc("Anmelden", "Sign in"), nav: nil) {
             section(.class("login")) {
                 h1 { "WatchSwifty" }
                 if let error {
                     p(.class("error"), .custom(name: "role", value: "alert")) { error }
                 }
                 if let ssoName {
-                    a(.href(ssoHref), .class("button primary sso")) { "Mit \(ssoName) anmelden" }
+                    a(.href(ssoHref), .class("button primary sso")) { loc("Mit \(ssoName) anmelden", "Sign in with \(ssoName)") }
                 }
                 if passwordLogin {
                 form(.method(.post), .action("/login")) {
                     if let returnTo { input(.type(.hidden), .name("returnTo"), .value(returnTo)) }
                     label {
-                        "Benutzername"
+                        loc("Benutzername", "Username")
                         input(.type(.text), .name("username"), .value(username), .required, .autofocus,
                               .custom(name: "autocomplete", value: "username"))
                     }
                     label {
-                        "Passwort"
+                        loc("Passwort", "Password")
                         input(.type(.password), .name("password"), .required,
                               .custom(name: "autocomplete", value: "current-password"))
                     }
-                    button(.type(.submit), .class(ssoName == nil ? "primary" : "")) { "Anmelden" }
+                    button(.type(.submit), .class(ssoName == nil ? "primary" : "")) { loc("Anmelden", "Sign in") }
                 }
                 if forgotPasswordLink {
-                    p { a(.href("/forgot-password")) { "Passwort vergessen?" } }
+                    p { a(.href("/forgot-password")) { loc("Passwort vergessen?", "Forgot password?") } }
                 }
                 }
             }
