@@ -94,8 +94,9 @@ func usesTitle(userID: UUID, title: Title, on db: any Database) async throws -> 
 
 /// One maintenance pass (part of the daily TMDB pass).
 ///
-/// Stale titles (never refreshed, or last refreshed more than 60 days ago) are handled oldest first:
-/// - titles nobody uses (see ``titleUsers(on:)``) are deleted with their episodes;
+/// Stale titles (never refreshed, last refreshed more than 60 days ago, or in another language than the server's) are
+/// handled oldest first:
+/// - titles nobody uses (see ``titleUsers(on:)``) are deleted with their episodes, but not for their language alone;
 /// - titles with at least one user who has a TMDB token are re-fetched with one of those users' tokens (never a
 ///   stranger's), at most `refreshLimit` per pass;
 /// - titles whose users have no token keep their data until 180 days without a refresh, then their TMDB texts are
@@ -119,7 +120,10 @@ func maintainCatalog(db: any Database, provider: TMDBProvider, cipher: TokenCiph
         let cutoff = now.addingTimeInterval(-CatalogMaintenance.maxAge)
         let hardCutoff = now.addingTimeInterval(-CatalogMaintenance.hardLimit)
         let stale = try await Title.query(on: db)
-            .group(.or) { $0.filter(\.$refreshedAt == nil).filter(\.$refreshedAt < cutoff) }
+            .group(.or) { due in
+                due.filter(\.$refreshedAt == nil).filter(\.$refreshedAt < cutoff)
+                if let language = provider.catalogLanguage { due.filter(\.$language != language) }
+            }
             .sort(\.$refreshedAt, .ascending).all()
         if !stale.isEmpty {
             let users = try await titleUsers(on: db)
@@ -131,6 +135,8 @@ func maintainCatalog(db: any Database, provider: TMDBProvider, cipher: TokenCiph
                 guard let titleID = title.id else { continue }
                 let owners = users[titleID] ?? []
                 if owners.isEmpty {
+                    // Only age deletes a title; one that is merely in another language stays.
+                    guard (title.refreshedAt ?? .distantPast) < cutoff else { continue }
                     try await Episode.query(on: db).filter(\.$title.$id == titleID).delete()
                     try await title.delete(on: db)
                     result.deleted += 1

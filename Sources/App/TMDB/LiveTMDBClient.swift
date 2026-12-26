@@ -21,6 +21,9 @@ struct LiveTMDBClient: TMDBClient {
 
     // MARK: TMDBClient
 
+    /// Language part of ``language``.
+    var catalogLanguage: String? { languageSubtag(language) }
+
     /// Checks the token with `GET /authentication`.
     /// - Throws: `TMDBError.unauthorized` when TMDB rejects the token, other `TMDBError`s when TMDB fails.
     func validate() async throws {

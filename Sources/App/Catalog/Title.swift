@@ -22,6 +22,8 @@ final class Title: Model, @unchecked Sendable {
     @OptionalField(key: "runtime") var runtime: Int?
     /// Genre keys, comma-separated (see `Genre`, `genreList`); "" = TMDB has none, nil = not fetched yet.
     @OptionalField(key: "genres") var genres: String?
+    /// Language of the TMDB texts: first part of `TMDB_LANGUAGE`, lowercased (`de`); nil = unknown.
+    @OptionalField(key: "language") var language: String?
 
     /// Creates an empty model (required by Fluent).
     init() {}
@@ -39,4 +41,12 @@ final class Title: Model, @unchecked Sendable {
 
     /// `kind` as ``TitleKind``; unknown values count as series.
     var titleKind: TitleKind { TitleKind(rawValue: kind) ?? .tv }
+
+    /// Whether the title was loaded in another language than the server uses now, so it should be loaded again.
+    /// - Parameter current: The server's catalog language (``TMDBProvider/catalogLanguage``).
+    /// - Returns: `false` when either language is unknown.
+    func isInOtherLanguage(than current: String?) -> Bool {
+        guard let language, let current else { return false }
+        return language != current
+    }
 }

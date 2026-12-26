@@ -11,6 +11,8 @@ struct LibraryRefreshStatus: HTML {
     let state: LibraryRefreshState
     /// A start that was refused (e.g. no token).
     var error: String? = nil
+    /// Titles this reload covers that are still in another language (after `TMDB_LANGUAGE` changed).
+    var otherLanguage: Int = 0
 
     var body: some HTML {
         if state.running {
@@ -29,6 +31,11 @@ struct LibraryRefreshStatus: HTML {
                         " · "
                         a(.href("/library")) { loc("Zur Bibliothek", "To the library") }
                     }
+                }
+                if otherLanguage > 0 {
+                    p { otherLanguage == 1
+                        ? loc("1 Titel ist noch in einer anderen Sprache.", "1 title is still in another language.")
+                        : loc("\(otherLanguage) Titel sind noch in einer anderen Sprache.", "\(otherLanguage) titles are still in another language.") }
                 }
                 p(.class("muted")) { loc("Lädt alle deine Serien und Filme mit diesem Token neu von TMDB.",
                                          "Reloads all your series and movies from TMDB with this token.") }

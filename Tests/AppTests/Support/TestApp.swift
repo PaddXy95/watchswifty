@@ -10,7 +10,7 @@ func withTestApp(config: AppConfig = .testing, tmdb: FakeTMDBClient = FakeTMDBCl
     let app = try await Application.make(.testing)
     do {
         try await AppLanguage.$override.withValue(config.language) {
-            try await configure(app, config: config, tmdbProvider: TMDBProvider { _ in tmdb }, releaseFetcher: releases,
+            try await configure(app, config: config, tmdbProvider: TMDBProvider(catalogLanguage: tmdb.catalogLanguage) { _ in tmdb }, releaseFetcher: releases,
                                 mailSender: mail, oidcProvider: oidc, webhookSender: webhook)
             try await test(app)
         }

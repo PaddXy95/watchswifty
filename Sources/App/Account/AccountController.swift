@@ -339,7 +339,21 @@ struct AccountController {
     /// - Returns: The status fragment.
     /// - Throws: When no user is logged in.
     func refreshStatus(req: Request) async throws -> HTMLResponse {
-        HTMLResponse(LibraryRefreshStatus(state: await req.application.libraryRefresh.state(userID: try req.userID)))
+        HTMLResponse(try await refreshFragment(req))
+    }
+
+    /// The reload's status fragment, with the number of titles still in another language unless a reload is running.
+    /// - Parameters:
+    ///   - req: The incoming request.
+    ///   - error: A start that was refused.
+    /// - Returns: The fragment.
+    /// - Throws: When no user is logged in, or database errors.
+    private func refreshFragment(_ req: Request, error: String? = nil) async throws -> LibraryRefreshStatus {
+        let userID = try req.userID
+        let state = await req.application.libraryRefresh.state(userID: userID)
+        let other = state.running ? 0 : try await titlesInOtherLanguage(
+            userID: userID, current: req.application.tmdbProvider.catalogLanguage, on: req.db)
+        return LibraryRefreshStatus(state: state, error: error, otherLanguage: other)
     }
 
     /// `POST /account/tmdb-refresh`: starts reloading all of the user's data from TMDB.
@@ -352,7 +366,7 @@ struct AccountController {
         guard let token = req.tmdbToken else {
             let message = TMDBError.missingToken.description
             guard req.isHTMX else { return try await page(req, open: .tmdb, status: .unprocessableEntity, error: message) }
-            return HTMLResponse(status: .unprocessableEntity, LibraryRefreshStatus(state: await refresh.state(userID: userID), error: message))
+            return HTMLResponse(status: .unprocessableEntity, try await refreshFragment(req, error: message))
         }
         let state = try await refresh.start(userID: userID, token: token)
         return req.isHTMX ? HTMLResponse(LibraryRefreshStatus(state: state)) : try await page(req, open: .tmdb)
@@ -395,6 +409,6 @@ struct AccountController {
                                                         passwordChange: user.hasPassword && config.passwordLogin,
                                                         tokenNeedsReauth: try tokenNeedsReauth(req), notifications: notifications,
                                                         streaming: try await streamingState(req, user: user), openBlock: open,
-                                                        libraryRefresh: await req.application.libraryRefresh.state(userID: try req.userID)))
+                                                        libraryRefresh: try await refreshFragment(req)))
     }
 }

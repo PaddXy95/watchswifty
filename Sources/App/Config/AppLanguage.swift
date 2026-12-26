@@ -11,7 +11,7 @@ enum AppLanguage: String, Sendable {
     /// Reads the language from a TMDB language tag: German for `de…`, English for everything else.
     /// - Parameter tmdbLanguage: A tag such as `de-DE`, `de_AT` or `en-US` (any case).
     init(tmdbLanguage: String) {
-        let first = tmdbLanguage.split { $0 == "-" || $0 == "_" }.first?.lowercased()
+        let first = languageSubtag(tmdbLanguage)
         self = first == "de" ? .german : .english
     }
 
@@ -55,4 +55,11 @@ extension Logger.Message {
     static func loc(_ german: @autoclosure () -> String, _ english: @autoclosure () -> String) -> Logger.Message {
         Logger.Message(stringLiteral: App.loc(german(), english()))
     }
+}
+
+/// The language part of a tag: `de` for `de-DE`, `de_AT` or `DE`.
+/// - Parameter tag: A language tag such as the value of `TMDB_LANGUAGE`.
+/// - Returns: The first part in lowercase; nil for an empty tag.
+func languageSubtag(_ tag: String) -> String? {
+    tag.split { $0 == "-" || $0 == "_" }.first?.lowercased()
 }

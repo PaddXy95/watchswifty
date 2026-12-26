@@ -32,7 +32,7 @@ enum Entrypoint {
         do {
             let limiter = RateLimiter()   // one TMDB budget shared by all users
             let client = app.client
-            let provider = TMDBProvider { token in
+            let provider = TMDBProvider(catalogLanguage: languageSubtag(config.tmdbLanguage)) { token in
                 LiveTMDBClient(client: client, token: token, language: config.tmdbLanguage, limiter: limiter)
             }
             try await configure(app, config: config, tmdbProvider: provider)

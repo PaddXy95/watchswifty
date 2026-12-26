@@ -20,6 +20,7 @@ final class FakeTMDBClient: TMDBClient, @unchecked Sendable {
         var genericFailure = false
         var delay: Duration?
         var calls: [String] = []
+        var catalogLanguage: String?
     }
 
     let state = NIOLockedValueBox(State())
@@ -28,6 +29,12 @@ final class FakeTMDBClient: TMDBClient, @unchecked Sendable {
     var failure: TMDBError? {
         get { state.withLockedValue { $0.failure } }
         set { state.withLockedValue { $0.failure = newValue } }
+    }
+
+    /// Language of the answers as the real client reports it; nil = unknown. Set it before `withTestApp`.
+    var catalogLanguage: String? {
+        get { state.withLockedValue { $0.catalogLanguage } }
+        set { state.withLockedValue { $0.catalogLanguage = newValue } }
     }
 
     /// Makes every call wait this long (to observe a run while it is going).
@@ -76,6 +83,11 @@ final class FakeTMDBClient: TMDBClient, @unchecked Sendable {
     /// Makes only this call (as recorded in `calls`, e.g. "search:movie:X") fail.
     func fail(_ call: String, with error: TMDBError) {
         state.withLockedValue { $0.callFailures[call] = error }
+    }
+
+    /// Ends `fail(_:with:)` for this call.
+    func succeed(_ call: String) {
+        state.withLockedValue { $0.callFailures[call] = nil }
     }
 
     /// Runs `hook` when this call is made, before it answers (to change the database mid-operation).

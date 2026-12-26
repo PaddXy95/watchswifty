@@ -62,6 +62,15 @@ struct UpgradeTests {
         }
     }
 
+    @Test func v010TitlesCountAsGerman() async throws {
+        try await withUpgradedApp(from: "v0.1.0") { app in
+            let titles = try await Title.query(on: app.db).all()
+            #expect(titles.allSatisfy { $0.language == "de" })
+            #expect(!titles.contains { $0.isInOtherLanguage(than: "de") })
+            #expect(titles.allSatisfy { $0.isInOtherLanguage(than: "en") })
+        }
+    }
+
     @Test func v010KeepsSecretsAndPasswords() async throws {
         try await withUpgradedApp(from: "v0.1.0") { app in
             let pat = try #require(try await User.query(on: app.db).filter(\.$username == "pat").first())

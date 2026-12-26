@@ -49,7 +49,7 @@ struct AccountPage: HTML {
     /// Block of the last action (or `?open=`); the token block is also open while no usable token is stored.
     var openBlock: AccountBlock? = nil
     /// Reload of all titles from TMDB (shown while a token is stored).
-    var libraryRefresh: LibraryRefreshState? = nil
+    var libraryRefresh: LibraryRefreshStatus? = nil
 
     /// Whether a block is rendered open.
     /// - Parameter block: The block.
@@ -91,7 +91,7 @@ struct AccountPage: HTML {
                         button(.type(.submit)) { loc("Entfernen", "Remove") }
                     }
                     if let libraryRefresh {
-                        LibraryRefreshStatus(state: libraryRefresh)
+                        libraryRefresh
                     }
                 }
             }

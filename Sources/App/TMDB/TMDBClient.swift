@@ -139,6 +139,8 @@ enum TMDBError: Error, Equatable, CustomStringConvertible {
 /// The live implementation is `LiveTMDBClient`; tests use a fake and users without a token get
 /// `MissingTokenTMDBClient`. All methods throw `TMDBError`.
 protocol TMDBClient: Sendable {
+    /// Language of the returned texts, as stored in ``Title/language``; nil when the client does not know it.
+    var catalogLanguage: String? { get }
     /// Checks that the token is accepted (`GET /authentication`).
     /// - Throws: `TMDBError.unauthorized` when TMDB rejects the token, other `TMDBError`s when TMDB fails.
     func validate() async throws
@@ -191,14 +193,24 @@ protocol TMDBClient: Sendable {
     func providerRegions() async throws -> [TMDBRegion]
 }
 
+extension TMDBClient {
+    /// Unknown unless a client says otherwise.
+    var catalogLanguage: String? { nil }
+}
+
 /// Builds a TMDB client for one user's token.
 struct TMDBProvider: Sendable {
+    /// Language of the texts its clients load (see ``TMDBClient/catalogLanguage``); nil = unknown.
+    let catalogLanguage: String?
     /// Creates a client for a TMDB token.
     let make: @Sendable (String) -> any TMDBClient
 
     /// Creates a provider.
-    /// - Parameter make: Builds a client for a token.
-    init(make: @escaping @Sendable (String) -> any TMDBClient) {
+    /// - Parameters:
+    ///   - catalogLanguage: Language of the texts its clients load.
+    ///   - make: Builds a client for a token.
+    init(catalogLanguage: String? = nil, make: @escaping @Sendable (String) -> any TMDBClient) {
+        self.catalogLanguage = catalogLanguage
         self.make = make
     }
 }

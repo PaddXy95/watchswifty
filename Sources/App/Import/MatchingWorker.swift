@@ -414,11 +414,12 @@ actor MatchingWorker {
         var matches = try await episodeMatches()
         // Rows of an owner whose own refresh failed in this run wait for a retry; other owners are not affected.
         var keepPending = refreshFailed.contains(ownerTitle)
-        // Episodes missing only because the shared cache is old: refresh the title once with the
+        // Episodes missing only because the shared cache is old or in another language: refresh the title once with the
         // owner's token and try again. If TMDB fails, the unmatched rows stay pending for a retry.
         if mapping.titleKind == .tv, matches.contains(where: \.isEmpty), !refreshed.contains(titleID), !keepPending,
            let title = try await Title.find(titleID, on: db),
-           (title.refreshedAt.map { Date().timeIntervalSince($0) > Self.staleCacheAge } ?? true),
+           title.isInOtherLanguage(than: provider.catalogLanguage)
+               || (title.refreshedAt.map { Date().timeIntervalSince($0) > Self.staleCacheAge } ?? true),
            let token = cipher.open(try await User.find(mapping.$user.id, on: db)?.tmdbToken) {
             do {
                 try await CatalogService(db: db, tmdb: provider.make(token)).refresh(title)
