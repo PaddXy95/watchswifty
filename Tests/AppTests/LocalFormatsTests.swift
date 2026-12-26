@@ -35,6 +35,7 @@ struct LocalFormatsTests {
         #expect(both { groupedThousands(1240) } == ["1.240", "1,240"])
         #expect(both { groupedThousands(1_234_567) } == ["1.234.567", "1,234,567"])
         #expect(both { formatDecimal(4.5) } == ["4,5", "4.5"])
+        #expect(both { percentText(18) } == ["18 %", "18%"])
     }
 
     @Test func durations() {

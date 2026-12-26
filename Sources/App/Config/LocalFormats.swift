@@ -118,6 +118,11 @@ func formatDecimal(_ value: Double) -> String {
     String(format: "%.1f", value).replacingOccurrences(of: ".", with: loc(",", "."))
 }
 
+/// A percentage: `18 %` / `18%`.
+/// - Parameter value: The rounded percentage.
+/// - Returns: The text.
+func percentText(_ value: Int) -> String { loc("\(value) %", "\(value)%") }
+
 /// A duration: `45 Min.`, `3 Std. 20 Min.` (under 10 h), `1.240 Std.` / `45 min`, `3 h 20 min`, `1,240 h`.
 /// - Parameter minutes: The duration in minutes.
 /// - Returns: The duration text.

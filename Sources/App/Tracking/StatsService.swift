@@ -181,8 +181,6 @@ struct StatsService {
         }
     }
 
-    static let monthLabels = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"]
-
     /// `year` (nil = all years) selects the range for period, chart, services, ratings, genres and the top lists (longest
     /// series and movies, most watched movies and episodes); `mostCompletedSeries` and the yearly table (`years`,
     /// `undated`, `total`) always cover everything.
@@ -496,7 +494,7 @@ struct StatsService {
     private static func chart(_ viewings: [Viewing], year: Int?, years: [Int], monthCount: Int?) -> [ChartBar] {
         var bars: [ChartBar]
         if year != nil {
-            bars = (0..<(monthCount ?? 12)).map { ChartBar(label: monthLabels[$0]) }
+            bars = (0..<(monthCount ?? 12)).map { ChartBar(label: String(monthNames[$0].prefix(3))) }
         } else {
             bars = years.map { ChartBar(label: String($0)) }
         }
@@ -533,6 +531,6 @@ struct StatsService {
 func formatDelta(_ current: Int, _ previous: Int) -> String? {
     guard previous > 0 else { return nil }
     let percent = Int((Double(current - previous) / Double(previous) * 100).rounded())
-    if percent == 0 { return "±0 %" }
-    return percent > 0 ? "+\(percent) %" : "−\(-percent) %"
+    if percent == 0 { return "±\(percentText(0))" }
+    return percent > 0 ? "+\(percentText(percent))" : "−\(percentText(-percent))"
 }

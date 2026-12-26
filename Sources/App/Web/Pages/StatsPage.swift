@@ -11,7 +11,7 @@ struct StatsPage: HTML {
     private var days: String? {
         guard stats.period.minutes >= 1440 else { return nil }
         let days = Int((Double(stats.period.minutes) / 1440).rounded())
-        return days == 1 ? "≈ 1 Tag" : "≈ \(groupedThousands(days)) Tage"
+        return days == 1 ? loc("≈ 1 Tag", "≈ 1 day") : loc("≈ \(groupedThousands(days)) Tage", "≈ \(groupedThousands(days)) days")
     }
 
     /// Note that viewings without known runtime are missing from the time (and that runtimes are being fetched from TMDB);
@@ -19,10 +19,13 @@ struct StatsPage: HTML {
     private var runtimeNote: String? {
         let unknown = stats.period.unknownRuntime
         guard unknown > 0 else { return nil }
-        var note = unknown == 1 ? "1 Sichtung ohne bekannte Laufzeit ist" : "\(groupedThousands(unknown)) Sichtungen ohne bekannte Laufzeit sind"
-        note += " in der Zeit nicht enthalten."
+        var note = unknown == 1 ? loc("1 Sichtung ohne bekannte Laufzeit ist",
+                                      "1 viewing without a known runtime is") : loc("\(groupedThousands(unknown)) Sichtungen ohne bekannte Laufzeit sind",
+            "\(groupedThousands(unknown)) viewings without a known runtime are")
+        note += loc(" in der Zeit nicht enthalten.", " not included in the time.")
         if stats.missingRuntimeTitles > 0 {
-            note += " Die Laufzeiten für \(stats.missingRuntimeTitles) Titel werden gerade von TMDB nachgeladen."
+            note += loc(" Die Laufzeiten für \(stats.missingRuntimeTitles) Titel werden gerade von TMDB nachgeladen.",
+                        " The runtimes of \(countLabel(stats.missingRuntimeTitles, "title", "titles")) are being loaded from TMDB.")
         }
         return note
     }
@@ -35,15 +38,16 @@ struct StatsPage: HTML {
     }
 
     var body: some HTML {
-        PageLayout(title: "Statistik", nav: navContext) {
-            h1 { "Statistik" }
+        PageLayout(title: loc("Statistik", "Statistics"), nav: navContext) {
+            h1 { loc("Statistik", "Statistics") }
             if stats.total.isEmpty {
                 p(.class("muted")) {
-                    "Noch nichts gesehen – markiere Folgen oder Filme als gesehen oder importiere deinen Netflix-Verlauf."
+                    loc("Noch nichts gesehen – markiere Folgen oder Filme als gesehen oder importiere deinen Netflix-Verlauf.",
+                        "Nothing watched yet – mark episodes or movies as watched or import your Netflix history.")
                 }
             } else {
-                nav(.class("filter-bar stats-years"), .custom(name: "aria-label", value: "Zeitraum")) {
-                    a(.href("/stats")) { "Alle Jahre" }
+                nav(.class("filter-bar stats-years"), .custom(name: "aria-label", value: loc("Zeitraum", "Period"))) {
+                    a(.href("/stats")) { loc("Alle Jahre", "All years") }
                         .attributes(.class("active"), .custom(name: "aria-current", value: "true"), when: stats.year == nil)
                     for year in chipYears {
                         a(.href("/stats?year=\(year)")) { "\(year)" }
@@ -52,11 +56,12 @@ struct StatsPage: HTML {
                 }
                 if let year = stats.year {
                     p(.class("review-link")) {
-                        a(.href("/stats/rueckblick?year=\(year)"), .class("button")) { "Jahresrückblick \(year) ansehen →" }
+                        a(.href("/stats/rueckblick?year=\(year)"), .class("button")) { loc("Jahresrückblick \(year) ansehen →", "View year in review \(year) →") }
                     }
                 }
                 if stats.period.isEmpty {
-                    p(.class("muted")) { "In \(stats.year.map(String.init) ?? "diesem Zeitraum") nichts gesehen." }
+                    p(.class("muted")) { loc("In \(stats.year.map(String.init) ?? "diesem Zeitraum") nichts gesehen.",
+                                             "Nothing watched in \(stats.year.map(String.init) ?? "this period").") }
                 } else {
                     dashboard
                 }
@@ -69,32 +74,33 @@ struct StatsPage: HTML {
     /// the time chart per year or month, services, top lists, genres and ratings.
     @HTMLBuilder private var dashboard: some HTML {
         let previous = stats.previous
-        let compare = stats.year.map { " ggü. \($0 - 1)" } ?? ""
+        let compare = stats.year.map { loc(" ggü. \($0 - 1)", " vs. \($0 - 1)") } ?? ""
         div(.class("stat-tiles")) {
-            StatTile(value: formatDuration(minutes: stats.period.minutes), caption: days.map { "Zeit · \($0)" } ?? "Zeit",
+            StatTile(value: formatDuration(minutes: stats.period.minutes), caption: days.map { loc("Zeit · \($0)", "Time · \($0)") } ?? loc("Zeit", "Time"),
                      delta: previous.flatMap { formatDelta(stats.period.minutes, $0.minutes) }.map { $0 + compare })
-            StatTile(value: groupedThousands(stats.period.episodes), caption: "Folgen",
+            StatTile(value: groupedThousands(stats.period.episodes), caption: loc("Folgen", "Episodes"),
                      delta: previous.flatMap { formatDelta(stats.period.episodes, $0.episodes) }.map { $0 + compare })
-            StatTile(value: groupedThousands(stats.period.series), caption: "Serien",
+            StatTile(value: groupedThousands(stats.period.series), caption: loc("Serien", "Series"),
                      delta: previous.flatMap { formatDelta(stats.period.series, $0.series) }.map { $0 + compare })
-            StatTile(value: groupedThousands(stats.period.movies), caption: "Filme",
+            StatTile(value: groupedThousands(stats.period.movies), caption: loc("Filme", "Movies"),
                      delta: previous.flatMap { formatDelta(stats.period.movies, $0.movies) }.map { $0 + compare })
         }
         if let runtimeNote { p(.class("muted stats-note")) { runtimeNote } }
 
         section(.class("stats-panel")) {
             div(.class("stats-panel-head")) {
-                h2 { stats.year == nil ? "Zeit pro Jahr" : "Zeit pro Monat" }
+                h2 { stats.year == nil ? loc("Zeit pro Jahr", "Time per year") : loc("Zeit pro Monat", "Time per month") }
                 ChartLegend()
             }
             if stats.chart.isEmpty {
-                p(.class("muted")) { "Nur Sichtungen ohne Datum." }
+                p(.class("muted")) { loc("Nur Sichtungen ohne Datum.", "Only viewings without a date.") }
             } else {
                 TimeChart(bars: stats.chart, perYear: stats.year == nil)
             }
             if stats.year == nil, !stats.undated.isEmpty {
                 p(.class("muted stats-note")) {
-                    "Dazu \(formatDuration(minutes: stats.undated.minutes)) ohne Datum (z. B. „Ganze Staffel gesehen“) – in den Kennzahlen enthalten, im Diagramm nicht."
+                    loc("Dazu \(formatDuration(minutes: stats.undated.minutes)) ohne Datum (z. B. „Ganze Staffel gesehen“) – in den Kennzahlen enthalten, im Diagramm nicht.",
+                        "Plus \(formatDuration(minutes: stats.undated.minutes)) without a date (e.g. “Watched whole season”) – included in the figures, not in the chart.")
                 }
             }
         }
@@ -102,46 +108,46 @@ struct StatsPage: HTML {
         div(.class("stats-grid")) {
             if !stats.services.isEmpty {
                 section(.class("stats-panel stats-services")) {
-                    h2 { "Dienste" }
+                    h2 { loc("Dienste", "Services") }
                     ServiceBars(services: stats.services)
                 }
             }
             if !stats.topSeries.isEmpty {
                 section(.class("stats-panel")) {
-                    h2 { "Längste Serien" }
+                    h2 { loc("Längste Serien", "Longest series") }
                     RankedList(items: stats.topSeries.map {
                         RankedItem(href: "/tv/\($0.tmdbID)", posterPath: $0.posterPath, name: $0.name,
-                                   detail: "\(countLabel($0.episodes, "Folge", "Folgen")) · \(formatDuration(minutes: $0.minutes))", rating: $0.rating)
+                                   detail: "\(countLabel($0.episodes, loc("Folge", "episode"), loc("Folgen", "episodes"))) · \(formatDuration(minutes: $0.minutes))", rating: $0.rating)
                     })
                 }
             }
             if !stats.longestMovies.isEmpty {
                 section(.class("stats-panel")) {
-                    h2 { "Längste Filme" }
+                    h2 { loc("Längste Filme", "Longest movies") }
                     RankedList(items: stats.longestMovies.map(Self.movieItem))
                 }
             }
             if !stats.mostCompletedSeries.isEmpty {
                 section(.class("stats-panel")) {
                     div(.class("stats-panel-head")) {
-                        h2 { "Meistgesehene Serien" }
-                        span(.class("muted stats-panel-note")) { "über alle Jahre" }
+                        h2 { loc("Meistgesehene Serien", "Most watched series") }
+                        span(.class("muted stats-panel-note")) { loc("über alle Jahre", "across all years") }
                     }
                     RankedList(items: stats.mostCompletedSeries.map {
                         RankedItem(href: "/tv/\($0.tmdbID)", posterPath: $0.posterPath, name: $0.name,
-                                   detail: "\($0.completions)× komplett", rating: $0.rating)
+                                   detail: loc("\($0.completions)× komplett", "\($0.completions)× complete"), rating: $0.rating)
                     })
                 }
             }
             if !stats.mostWatchedMovies.isEmpty {
                 section(.class("stats-panel")) {
-                    h2 { "Meistgesehene Filme" }
+                    h2 { loc("Meistgesehene Filme", "Most watched movies") }
                     RankedList(items: stats.mostWatchedMovies.map(Self.movieItem))
                 }
             }
             if !stats.mostWatchedEpisodes.isEmpty {
                 section(.class("stats-panel")) {
-                    h2 { "Meistgesehene Folgen" }
+                    h2 { loc("Meistgesehene Folgen", "Most watched episodes") }
                     RankedList(items: stats.mostWatchedEpisodes.map {
                         RankedItem(href: "/tv/\($0.tmdbID)", posterPath: $0.posterPath, name: $0.seriesName,
                                    detail: [$0.code, $0.name].filter { !$0.isEmpty }.joined(separator: " ") + " · \($0.watches)×", rating: nil)
@@ -158,19 +164,21 @@ struct StatsPage: HTML {
                 }
                 GenreBars(genres: stats.genres)
                 p(.class("muted stats-note")) {
-                    "Ein Titel zählt bei jedem seiner Genres; Titel, deren Genres noch nicht geladen sind, fehlen."
+                    loc("Ein Titel zählt bei jedem seiner Genres; Titel, deren Genres noch nicht geladen sind, fehlen.",
+                        "A title counts for each of its genres; titles whose genres are not loaded yet are missing.")
                 }
             }
         }
 
         section(.class("stats-panel"), .id("bewertung")) {
             div(.class("stats-panel-head")) {
-                h2 { "Nach Bewertung" }
+                h2 { loc("Nach Bewertung", "By rating") }
                 ChartLegend()
             }
             RatingChart(ratings: stats.ratings)
             p(.class("muted stats-note")) {
-                "Filme und Serien zählen je Zeitraum einmal; Folgen und Zeit enthalten auch erneut Gesehenes."
+                loc("Filme und Serien zählen je Zeitraum einmal; Folgen und Zeit enthalten auch erneut Gesehenes.",
+                    "Movies and series count once per period; episodes and time also include rewatches.")
             }
         }
     }
@@ -179,11 +187,16 @@ struct StatsPage: HTML {
     /// total; bars are scaled to the largest year or month.
     @HTMLBuilder private var allNumbers: some HTML {
         details(.class("stats-all")) {
-            summary { "Alle Zahlen" }
-            h2 { "Pro Jahr" }
+            summary { loc("Alle Zahlen", "All figures") }
+            h2 { loc("Pro Jahr", "Per year") }
             div(.class("stats-table")) {
                 div(.class("stats-row stats-head")) {
-                    span { "Jahr" }; span { "Filme" }; span { "Serien" }; span { "Folgen" }; span { "Zeit" }; span(.class("bar-head")) {}
+                    span { loc("Jahr", "Year") }
+                    span { loc("Filme", "Movies") }
+                    span { loc("Serien", "Series") }
+                    span { loc("Folgen", "Episodes") }
+                    span { loc("Zeit", "Time") }
+                    span(.class("bar-head")) {}
                 }
                 let maxYear = stats.years.map(\.stats.minutes).max() ?? 0
                 for year in stats.years {
@@ -200,13 +213,14 @@ struct StatsPage: HTML {
                     }
                 }
                 if !stats.undated.isEmpty {
-                    div(.class("stats-row stats-undated")) { PeriodCells(caption: "ohne Datum", stats: stats.undated, maxMinutes: 0) }
+                    div(.class("stats-row stats-undated")) { PeriodCells(caption: loc("ohne Datum", "no date"), stats: stats.undated, maxMinutes: 0) }
                 }
-                div(.class("stats-row stats-sum")) { PeriodCells(caption: "Gesamt", stats: stats.total, maxMinutes: 0) }
+                div(.class("stats-row stats-sum")) { PeriodCells(caption: loc("Gesamt", "Total"), stats: stats.total, maxMinutes: 0) }
             }
             if !stats.undated.isEmpty {
                 p(.class("muted stats-note")) {
-                    "„ohne Datum“: Folgen und Filme, die ohne Datum abgehakt wurden (z. B. „Ganze Staffel gesehen“)."
+                    loc("„ohne Datum“: Folgen und Filme, die ohne Datum abgehakt wurden (z. B. „Ganze Staffel gesehen“).",
+                        "“no date”: episodes and movies that were checked off without a date (e.g. “Watched whole season”).")
                 }
             }
         }
@@ -228,8 +242,8 @@ extension StatsPage {
 struct ChartLegend: HTML {
     var body: some HTML {
         span(.class("chart-legend"), .custom(name: "aria-hidden", value: "true")) {
-            span { i(.class("swatch seg-series")) {}; "Serien" }
-            span { i(.class("swatch seg-movies")) {}; "Filme" }
+            span { i(.class("swatch seg-series")) {}; loc("Serien", "Series") }
+            span { i(.class("swatch seg-movies")) {}; loc("Filme", "Movies") }
         }
     }
 }

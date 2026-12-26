@@ -23,6 +23,7 @@ struct LocalizationTests {
         // Chosen by language as whole lists.
         "Config/LocalFormats.swift": ["Januar", "Februar", "März", "Mai", "Juni", "Juli", "Oktober", "Dezember",
                                       "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"],
+        "Web/Pages/StatsPage.swift": ["bewertung"],   // element ID
     ]
 
     /// Files whose texts are not translated yet.
@@ -95,11 +96,9 @@ struct LocalizationTests {
         "Notify/NotificationSettingsService.swift",
         "Notify/NotificationTexts.swift",
         "Notify/WebhookSender.swift",
-        "Tracking/StatsService.swift",
         "Web/AssetVersion.swift",
         "Web/Components/ImportComponents.swift",
         "Web/Components/LibraryRefreshStatus.swift",
-        "Web/Components/StatsCharts.swift",
         "Web/Components/StreamingProviders.swift",
         "Web/Pages/AccountPage.swift",
         "Web/Pages/AdminUsersPage.swift",
@@ -111,9 +110,7 @@ struct LocalizationTests {
         "Web/Pages/NewAccountPage.swift",
         "Web/Pages/ResetPasswordPage.swift",
         "Web/Pages/StandardImportPage.swift",
-        "Web/Pages/StatsPage.swift",
         "Web/Pages/SystemPage.swift",
-        "Web/Pages/YearReviewPage.swift",
         "configure.swift",
     ]
 
@@ -222,6 +219,43 @@ struct LocalizationTests {
             #expect(StreamingSettingsService.regionMessage == "Unknown country.")
         }
         #expect(StreamingSettingsService.regionMessage == "Unbekanntes Land.")
+    }
+
+    // MARK: Statistics
+
+    /// Adds a dated viewing.
+    func watch(_ app: Application, _ user: User, _ title: Title, _ episode: Episode? = nil, on date: String?) async throws {
+        try await Watch(userID: user.requireID(), titleID: title.requireID(), episodeID: episode?.requireID(), watchedOn: date,
+                        service: nil, origin: .manual).save(on: app.db)
+    }
+
+    @Test func statsInEnglish() async throws {
+        try await withEnglishUser { app, user, headers in
+            let show = try await seedSeries(app, tmdbID: 1, name: "Dark", seasons: [1: 2], runtime: 50)
+            try await watch(app, user, show, try await episode(app, show, 1, 1), on: "2026-11-06")
+            try await watch(app, user, try await seedMovie(app, tmdbID: 2, name: "Matrix"), on: "2026-11-06")
+            try await watch(app, user, show, try await episode(app, show, 1, 2), on: "2025-11-06")
+            let stats = try await page(app, "/stats?year=2026", headers)
+            for text in ["<h1>Statistics</h1>", "1 episode · 50 min", "Nov: 50 min · 1 episode (50 min), 1 movie (0 min)", "November",
+                         "1 viewing without a known runtime is not included in the time.", "±0% vs. 2025", "View year in review 2026 →"] {
+                #expect(stats.contains(text), "\(text)")
+            }
+        }
+    }
+
+    @Test func yearReviewInEnglish() async throws {
+        try await withEnglishUser { app, user, headers in
+            let show = try await seedSeries(app, tmdbID: 1, name: "Dark", seasons: [1: 3], runtime: 50)
+            try await watch(app, user, show, try await episode(app, show, 1, 1), on: "2026-11-07")
+            let oneDay = try await page(app, "/stats/rueckblick?year=2026", headers)
+            #expect(oneDay.contains("Year in review 2026"))
+            #expect(oneDay.contains("spread over 1 day on which you watched something."))
+            #expect(oneDay.contains("Saturday is your TV day"))
+            #expect(oneDay.contains("You watched the most in November"))
+            try await watch(app, user, show, try await episode(app, show, 1, 2), on: "2026-11-06")
+            #expect(try await page(app, "/stats/rueckblick?year=2026", headers).contains("spread over 2 days on which"))
+            #expect(try await page(app, "/stats/rueckblick?year=2019", headers).contains("There is nothing to look back on for 2019."))
+        }
     }
 
     // MARK: Source scan
