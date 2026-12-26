@@ -46,7 +46,7 @@ struct ImportProgress: HTML {
     }
 }
 
-/// German label of a mapping status, shown as the badge in the mapping list.
+/// Label of a mapping status, shown as the badge in the mapping list.
 /// - Parameter status: The mapping status.
 /// - Returns: E.g. „automatisch“ (automatic) or „zu prüfen“ (to review).
 func mappingStatusLabel(_ status: MappingStatus) -> String {

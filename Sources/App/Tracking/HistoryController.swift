@@ -42,7 +42,7 @@ struct HistoryController {
             let input = try req.content.decode(EditInput.self)
             let service: StreamingService?
             if let raw = input.service, !raw.isEmpty {
-                guard let parsed = StreamingService(rawValue: raw) else { throw Abort(.badRequest, reason: "Unbekannter Dienst") }
+                guard let parsed = StreamingService(rawValue: raw) else { throw Abort(.badRequest, reason: loc("Unbekannter Dienst", "Unknown service")) }
                 service = parsed
             } else {
                 service = nil

@@ -10,12 +10,12 @@ struct WatchLaterListPage: HTML {
     /// Active kind filter: `all`, `tv` or `movie`.
     let filter: String
 
-    /// Kind filters as (query value, German label).
-    private let filters = [("all", "Alle"), ("tv", "Serien"), ("movie", "Filme")]
+    /// Kind filters as (query value, label).
+    private let filters = [("all", loc("Alle", "All")), ("tv", loc("Serien", "Series")), ("movie", loc("Filme", "Movies"))]
 
     var body: some HTML {
-        PageLayout(title: "Später ansehen", nav: navContext) {
-            h1 { "Später ansehen" }
+        PageLayout(title: loc("Später ansehen", "Watch later"), nav: navContext) {
+            h1 { loc("Später ansehen", "Watch later") }
             nav(.class("filter-bar"), .custom(name: "aria-label", value: "Filter")) {
                 for (key, label) in filters {
                     a(.href("/watch-later?filter=\(key)")) { label }
@@ -24,34 +24,34 @@ struct WatchLaterListPage: HTML {
             }
             if page.atMyServices.isEmpty && page.others.isEmpty {
                 p(.class("empty-note")) {
-                    "Noch nichts vorgemerkt. In der "
-                    a(.href("/search")) { "Suche" }
-                    " fügst du Titel mit „+ Später“ hinzu."
+                    loc("Noch nichts vorgemerkt. In der ", "Nothing on your list yet. Use ")
+                    a(.href("/search")) { loc("Suche", "Search") }
+                    loc(" fügst du Titel mit „+ Später“ hinzu.", " to add titles with “+ Later”.")
                 }
             } else {
                 if !page.hasServices {
                     p(.class("notice")) {
-                        "Du hast noch keine Streamingdienste gewählt. "
-                        a(.href("/account?open=streaming")) { "Deine Dienste unter Konto festlegen" }
+                        loc("Du hast noch keine Streamingdienste gewählt. ", "You have not chosen any streaming services yet. ")
+                        a(.href("/account?open=streaming")) { loc("Deine Dienste unter Konto festlegen", "Choose your services under Account") }
                     }
                 }
                 if !page.atMyServices.isEmpty {
-                    h2 { "Bei deinen Diensten "; span(.class("muted count")) { "\(page.atMyServices.count)" } }
+                    h2 { loc("Bei deinen Diensten ", "On your services "); span(.class("muted count")) { "\(page.atMyServices.count)" } }
                     div(.class("card-list")) {
                         for item in page.atMyServices { WatchLaterCard(item: item, mine: true) }
                     }
                 }
                 if !page.others.isEmpty {
-                    h2 { "Noch nicht bei deinen Diensten "; span(.class("muted count")) { "\(page.others.count)" } }
+                    h2 { loc("Noch nicht bei deinen Diensten ", "Not on your services yet "); span(.class("muted count")) { "\(page.others.count)" } }
                     div(.class("card-list")) {
                         for item in page.others { WatchLaterCard(item: item, mine: false) }
                     }
                 }
                 p(.class("muted attribution")) {
-                    "Verfügbarkeit in \(countryName(page.region)): "
+                    loc("Verfügbarkeit in \(countryName(page.region)): ", "Availability in \(countryName(page.region)): ")
                     JustWatchLink(region: page.region)
-                    if let oldest = page.oldestFetch { " · Stand \(formatDate(oldest))" }
-                    " · Titel verschwinden von der Liste, sobald du sie zu schauen beginnst."
+                    if let oldest = page.oldestFetch { loc(" · Stand \(formatDate(oldest))", " · As of \(formatDate(oldest))") }
+                    loc(" · Titel verschwinden von der Liste, sobald du sie zu schauen beginnst.", " · Titles leave the list as soon as you start watching them.")
                 }
             }
         }
@@ -74,13 +74,13 @@ struct WatchLaterCard: HTML {
 
     /// Status for titles not at the user's services.
     private var status: String {
-        guard let groups = item.groups else { return "Verfügbarkeit noch nicht abgefragt" }
+        guard let groups = item.groups else { return loc("Verfügbarkeit noch nicht abgefragt", "Availability not checked yet") }
         if !groups.otherSubscriptions.isEmpty {
-            return "Im Abo bei " + Self.names(groups.otherSubscriptions)
+            return loc("Im Abo bei ", "Included with ") + Self.names(groups.otherSubscriptions)
         }
-        if !groups.free.isEmpty { return "Gratis bei " + Self.names(groups.free) }
-        if !groups.rentOrBuy.isEmpty { return "Nur leihen oder kaufen" }
-        return "Derzeit nirgends verfügbar"
+        if !groups.free.isEmpty { return loc("Gratis bei ", "Free on ") + Self.names(groups.free) }
+        if !groups.rentOrBuy.isEmpty { return loc("Nur leihen oder kaufen", "Rent or buy only") }
+        return loc("Derzeit nirgends verfügbar", "Not available anywhere right now")
     }
 
     /// Provider names of the offers without duplicates, in order.
@@ -99,10 +99,10 @@ struct WatchLaterCard: HTML {
                 strong { a(.href(href)) { item.title.name } }
                 if let year = item.title.year { span(.class("muted")) { " (\(year))" } }
                 " "
-                span(.class("badge")) { item.title.titleKind == .tv ? "Serie" : "Film" }
+                span(.class("badge")) { item.title.titleKind == .tv ? loc("Serie", "Series") : loc("Film", "Movie") }
                 if let newSince = item.newSince {
                     " "
-                    span(.class("new-since")) { "neu seit \(dayMonth(newSince))" }
+                    span(.class("new-since")) { loc("neu seit \(dayMonth(newSince))", "new since \(dayMonth(newSince))") }
                 }
                 if mine {
                     div(.class("providers")) {
@@ -113,7 +113,7 @@ struct WatchLaterCard: HTML {
                 }
             }
             button(.class("link-button"), .hx.post("/watch-later/\(item.title.kind)/\(item.title.tmdbID)/remove"),
-                   .hx.target("closest .card"), .hx.swap(.outerHTML)) { "Entfernen" }
+                   .hx.target("closest .card"), .hx.swap(.outerHTML)) { loc("Entfernen", "Remove") }
         }
     }
 }

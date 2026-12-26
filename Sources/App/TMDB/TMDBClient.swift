@@ -4,8 +4,8 @@ import Foundation
 enum TitleKind: String, Codable, Sendable, CaseIterable {
     case tv, movie
 
-    /// German name for one title of this kind, as used in the server log.
-    var logName: String { self == .tv ? "Serie" : "Film" }
+    /// Localized name for one title of this kind, as used in the server log.
+    var logName: String { self == .tv ? loc("Serie", "series") : loc("Film", "movie") }
 }
 
 /// A series or movie from a TMDB search or find result.
@@ -110,7 +110,7 @@ struct TMDBRegion: Sendable, Equatable {
     let name: String
 }
 
-/// A failed TMDB request; `description` is the German text shown to users.
+/// A failed TMDB request; `description` is the localized text shown to users.
 enum TMDBError: Error, Equatable, CustomStringConvertible {
     /// `missingToken`: the user has no TMDB token; `unauthorized`: 401; `notFound`: 404; `rateLimited`: 429 after the
     /// retries; `invalidResponse`: the body could not be decoded.
@@ -120,14 +120,14 @@ enum TMDBError: Error, Equatable, CustomStringConvertible {
     /// The request failed before a response arrived (with the underlying error's description).
     case network(String)
 
-    /// German error text for the UI.
+    /// Localized error text for the UI.
     var description: String {
         switch self {
-        case .missingToken: "Kein TMDB-Token hinterlegt – bitte unter Konto eintragen."
-        case .unauthorized: "Token ungültig (HTTP 401)"
-        case .notFound: "nicht gefunden (HTTP 404)"
-        case .rateLimited: "Anfragelimit erreicht (HTTP 429)"
-        case .invalidResponse: "unerwartete Antwort von TMDB"
+        case .missingToken: loc("Kein TMDB-Token hinterlegt – bitte unter Konto eintragen.", "No TMDB token saved – please add one under Account.")
+        case .unauthorized: loc("Token ungültig (HTTP 401)", "invalid token (HTTP 401)")
+        case .notFound: loc("nicht gefunden (HTTP 404)", "not found (HTTP 404)")
+        case .rateLimited: loc("Anfragelimit erreicht (HTTP 429)", "request limit reached (HTTP 429)")
+        case .invalidResponse: loc("unerwartete Antwort von TMDB", "unexpected response from TMDB")
         case .http(let code): "HTTP \(code)"
         case .network(let message): message
         }

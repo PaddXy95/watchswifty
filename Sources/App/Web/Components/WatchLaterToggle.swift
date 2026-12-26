@@ -17,7 +17,7 @@ struct WatchLaterToggle: HTML {
         button(.id("watch-later-toggle"), .class(onList ? "follow-toggle active" : "follow-toggle"),
                .hx.post("/\(kind.rawValue)/\(tmdbID)/watch-later"), .hx.vals(#"{"watchLater":"\#(!onList)"}"#), .hx.swap(.outerHTML),
                .custom(name: "aria-pressed", value: onList ? "true" : "false")) {
-            onList ? "✓ Später ansehen" : "Später ansehen"
+            onList ? loc("✓ Später ansehen", "✓ Watch later") : loc("Später ansehen", "Watch later")
         }
     }
 }

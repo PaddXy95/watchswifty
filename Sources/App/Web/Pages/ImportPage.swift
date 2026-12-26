@@ -26,7 +26,7 @@ struct ImportPage: HTML {
     let error: String?
     let state: ImportState
 
-    /// Mapping filters as (query value, German label).
+    /// Mapping filters as (query value, label).
     private let filters = [("all", "Alle"), ("auto", "automatisch"), ("confirmed", "bestätigt"), ("ignored", "ignoriert")]
 
     var body: some HTML {

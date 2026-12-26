@@ -9,14 +9,15 @@ struct HistoryPage: HTML {
     let rows: HistoryRows
 
     var body: some HTML {
-        PageLayout(title: "Verlauf", nav: nav) {
+        PageLayout(title: loc("Verlauf", "History"), nav: nav) {
             SectionTabs.library(.history)
-            h1 { "Verlauf" }
+            h1 { loc("Verlauf", "History") }
             if rows.rows.isEmpty {
-                p(.class("muted")) { "Noch keine Einträge." }
+                p(.class("muted")) { loc("Noch keine Einträge.", "No entries yet.") }
             } else {
                 table(.class("history-table")) {
-                    thead { tr { th { "Datum" }; th { "Titel" }; th { "Dienst" }; th { "Herkunft" }; th { "" } } }
+                    thead { tr { th { loc("Datum", "Date") }; th { loc("Titel",
+                        "Title") }; th { loc("Dienst", "Service") }; th { loc("Herkunft", "Source") }; th { "" } } }
                     tbody { rows }
                 }
             }

@@ -103,7 +103,7 @@ struct ColumnChart: HTML {
 ///
 /// Up to two hours the top is 30, 60 or 120 minutes; above, a number of hours from a fixed list of round values.
 /// - Parameter maxMinutes: Largest value to show.
-/// - Returns: The axis maximum in minutes and the German labels for 50 % and 100 %.
+/// - Returns: The axis maximum in minutes and the labels for 50 % and 100 %.
 func minutesAxis(maxMinutes: Int) -> (max: Int, half: String, full: String) {
     guard maxMinutes > 120 else {
         let top = [30, 60, 120].first { $0 >= maxMinutes } ?? 120
@@ -132,7 +132,7 @@ struct TimeChart: HTML {
 
     /// Tooltip of a bar: total time, then episodes and movies with their times, or „nichts gesehen“ (nothing watched).
     /// - Parameter bar: The bar to describe.
-    /// - Returns: The German tooltip text.
+    /// - Returns: The tooltip text.
     private func title(_ bar: ChartBar) -> String {
         let total = bar.seriesMinutes + bar.movieMinutes
         guard bar.episodes + bar.movies > 0 else { return "\(bar.label): nichts gesehen" }

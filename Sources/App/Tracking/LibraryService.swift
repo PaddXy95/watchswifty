@@ -22,7 +22,7 @@ struct LibraryService {
         try await page(userID: userID, filter: rawFilter, sort: rawSort, genre: genre).items
     }
 
-    /// The items plus the genres of all titles in the user's library (hidden ones included, by German label) – the
+    /// The items plus the genres of all titles in the user's library (hidden ones included, by label) – the
     /// choices of the filter – from one read of the library.
     /// - Parameters:
     ///   - userID: The user.

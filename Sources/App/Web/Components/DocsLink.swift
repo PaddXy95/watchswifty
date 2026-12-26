@@ -7,7 +7,7 @@ struct DocsLink: HTML {
 
     /// File name in `docs/`, optionally with an anchor, e.g. `operations.md#updating`.
     let page: String
-    /// Visible link text (German).
+    /// Visible link text.
     let label: String
 
     var body: some HTML {

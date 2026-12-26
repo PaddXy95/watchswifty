@@ -26,9 +26,9 @@ struct AvailabilityView: Sendable {
     var fetchError: String? = nil
 }
 
-/// German country name for a region code („DE“ → „Deutschland“).
+/// Country name for a region code in the server's language („DE“ → „Deutschland“).
 /// - Parameter region: Country code.
-/// - Returns: The German country name, or `region` itself if it is unknown.
+/// - Returns: The country name, or `region` itself if it is unknown.
 func countryName(_ region: String) -> String {
     AppLanguage.current.locale.localizedString(forRegionCode: region) ?? region
 }
@@ -99,26 +99,26 @@ struct AvailabilityBlock: HTML, Sendable {
     /// set.
     @HTMLBuilder private var content: some HTML {
         h2 {
-            "Verfügbarkeit"
+            loc("Verfügbarkeit", "Availability")
             span(.class("muted")) { " · \(countryName(view.region))" }
         }
         if let snapshot = view.snapshot {
             offers(AvailabilityGroups(snapshot: snapshot, services: view.services))
             p(.class("attribution")) {
-                "Verfügbarkeit: "
+                loc("Verfügbarkeit: ", "Availability: ")
                 JustWatchLink(region: view.region)
-                " · Stand \(formatDate(snapshot.fetchedAt))"
+                loc(" · Stand \(formatDate(snapshot.fetchedAt))", " · As of \(formatDate(snapshot.fetchedAt))")
             }
         } else if view.loading {
-            p(.class("muted")) { "Verfügbarkeit wird geladen …" }
+            p(.class("muted")) { loc("Verfügbarkeit wird geladen …", "Loading availability …") }
         }
         if let fetchError = view.fetchError {
             p(.class("muted")) { fetchError }
         }
         if !view.hasToken {
             p(.class("muted")) {
-                "Kein TMDB-Token hinterlegt: Die Verfügbarkeit kann nicht abgefragt werden. "
-                a(.href("/account?open=tmdb")) { "Unter Konto eintragen" }
+                loc("Kein TMDB-Token hinterlegt: Die Verfügbarkeit kann nicht abgefragt werden. ", "No TMDB token saved: availability cannot be checked. ")
+                a(.href("/account?open=tmdb")) { loc("Unter Konto eintragen", "Add it under Account") }
             }
         }
     }
@@ -130,41 +130,43 @@ struct AvailabilityBlock: HTML, Sendable {
     /// - Returns: The rendered groups.
     @HTMLBuilder private func offers(_ groups: AvailabilityGroups) -> some HTML {
         if groups.hasServices {
-            if !groups.mine.isEmpty { group("In deinen Abos", groups.mine, mine: true) }
-            if !groups.otherSubscriptions.isEmpty { group("Weitere Abos", groups.otherSubscriptions, mine: false) }
+            if !groups.mine.isEmpty { group(loc("In deinen Abos", "In your subscriptions"), groups.mine, mine: true) }
+            if !groups.otherSubscriptions.isEmpty { group(loc("Weitere Abos", "Other subscriptions"), groups.otherSubscriptions, mine: false) }
         } else if !groups.otherSubscriptions.isEmpty {
-            group("Im Abo", groups.otherSubscriptions, mine: false)
+            group(loc("Im Abo", "With a subscription"), groups.otherSubscriptions, mine: false)
         }
         if !groups.free.isEmpty {
-            group("Gratis / mit Werbung", groups.free, mine: false, services: view.services)
+            group(loc("Gratis / mit Werbung", "Free / with ads"), groups.free, mine: false, services: view.services)
         }
         if groups.mine.isEmpty && groups.otherSubscriptions.isEmpty {
             p(.class("muted")) {
-                "Derzeit bei keinem Abo-Dienst verfügbar."
+                loc("Derzeit bei keinem Abo-Dienst verfügbar.", "Not available on any subscription service right now.")
                 if view.onList && groups.atServices(view.services).isEmpty {
-                    " Steht der Titel auf „Später ansehen“, bekommst du eine Nachricht, sobald er bei einem deiner Dienste im Abo läuft."
+                    loc(" Steht der Titel auf „Später ansehen“, bekommst du eine Nachricht, sobald er bei einem deiner Dienste im Abo läuft.",
+                        " While the title is on “Watch later”, you get a message as soon as one of your subscriptions has it.")
                 }
             }
         }
         if !groups.rentOrBuy.isEmpty {
             details(.class("rent-buy")) {
-                summary { "Leihen oder kaufen (\(Set(groups.rentOrBuy.map(\.providerID)).count) Anbieter)" }
+                summary { loc("Leihen oder kaufen (\(Set(groups.rentOrBuy.map(\.providerID)).count) Anbieter)",
+                              "Rent or buy (\(countLabel(Set(groups.rentOrBuy.map(\.providerID)).count, "provider", "providers")))") }
                 div(.class("providers")) {
                     for offer in groups.rentOrBuy {
                         ProviderChip(offer: offer, titleName: view.titleName, mine: false,
-                                     suffix: offer.kind == .rent ? "Leihen" : "Kaufen")
+                                     suffix: offer.kind == .rent ? loc("Leihen", "Rent") : loc("Kaufen", "Buy"))
                     }
                 }
             }
         }
         if !groups.hasServices {
-            p(.class("muted")) { a(.href("/account?open=streaming")) { "Deine Dienste unter Konto festlegen" } }
+            p(.class("muted")) { a(.href("/account?open=streaming")) { loc("Deine Dienste unter Konto festlegen", "Choose your services under Account") } }
         }
     }
 
     /// One labelled row of provider chips.
     /// - Parameters:
-    ///   - label: German group label, e.g. „In deinen Abos“ (in your subscriptions).
+    ///   - label: Group label, e.g. „In deinen Abos“ (in your subscriptions).
     ///   - offers: Offers shown as chips.
     ///   - mine: Highlights every chip as one of the user's services.
     ///   - services: Provider IDs highlighted individually (used for the free offers).

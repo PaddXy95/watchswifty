@@ -18,7 +18,8 @@ struct WatchList: HTML {
                 li {
                     span { watchSummary([watch]) }
                     button(.type(.button), .hx.delete("\(deletePrefix)/\(watch.id?.uuidString ?? "")"),
-                           .hx.confirm("Diese Sichtung löschen?"), .hx.target(target), .hx.swap(.outerHTMLGuarded)) { "Löschen" }
+                           .hx.confirm(loc("Diese Sichtung löschen?", "Delete this viewing?")), .hx.target(target), .hx.swap(.outerHTMLGuarded)) { loc("Löschen",
+                               "Delete") }
                 }
             }
         }

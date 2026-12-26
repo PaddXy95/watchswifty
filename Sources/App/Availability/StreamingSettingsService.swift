@@ -13,9 +13,9 @@ struct StreamingSettings: Sendable, Equatable {
 /// Konto → Streamingdienste and `/v1/me/streaming-services` (spec §2).
 struct StreamingSettingsService {
     /// Validation message for an invalid country code.
-    static let regionMessage = "Unbekanntes Land."
+    static var regionMessage: String { loc("Unbekanntes Land.", "Unknown country.") }
     /// Validation message for an invalid service selection.
-    static let providersMessage = "Ungültige Auswahl der Streamingdienste."
+    static var providersMessage: String { loc("Ungültige Auswahl der Streamingdienste.", "Invalid selection of streaming services.") }
     /// Maximum number of services a user can select.
     static let maxProviders = 200
 

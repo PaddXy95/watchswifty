@@ -3,7 +3,7 @@ import Vapor
 
 /// Error message for htmx actions: retargets the swap to the page's `#flash` area.
 struct FlashMessage: HTML {
-    /// German error text, rendered with `role="alert"` so screen readers announce it.
+    /// Error text, rendered with `role="alert"` so screen readers announce it.
     let message: String
     var body: some HTML {
         p(.class("error"), .custom(name: "role", value: "alert")) { message }
@@ -15,7 +15,7 @@ struct FlashMessage: HTML {
 /// Sets `HX-Retarget: #flash` and `HX-Reswap: innerHTML`, plus `HX-Push-Url: false` so a failed boosted navigation
 /// leaves the address bar unchanged.
 /// - Parameters:
-///   - message: German error text shown to the user.
+///   - message: Error text shown to the user.
 ///   - status: HTTP status of the response; defaults to `422 Unprocessable Entity`.
 /// - Returns: An `HTMLResponse` wrapping a ``FlashMessage``.
 func flashError(_ message: String, status: HTTPStatus = .unprocessableEntity) -> HTMLResponse {

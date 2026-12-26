@@ -17,8 +17,9 @@ struct SearchHit {
 
     /// Web badge: „3/10 gesehen“, „gesehen“.
     var status: String? {
-        if result.kind == .tv, let watched = watchedEpisodes, watched > 0, let total = totalEpisodes { return "\(watched)/\(total) gesehen" }
-        return movieWatched ? "gesehen" : nil
+        if result.kind == .tv, let watched = watchedEpisodes, watched > 0, let total = totalEpisodes { return loc("\(watched)/\(total) gesehen",
+            "\(watched)/\(total) watched") }
+        return movieWatched ? loc("gesehen", "watched") : nil
     }
 }
 

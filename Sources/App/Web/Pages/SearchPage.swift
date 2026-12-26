@@ -25,12 +25,12 @@ struct SearchPage: HTML {
     let results: [SearchResultModel]
 
     var body: some HTML {
-        PageLayout(title: "Suche", nav: nav) {
-            h1 { "Suche" }
+        PageLayout(title: loc("Suche", "Search"), nav: nav) {
+            h1 { loc("Suche", "Search") }
             form(.method(.get), .action("/search"), .class("search-form")) {
                 input(.type(.search), .name("q"), .value(query), .autofocus,
-                      .custom(name: "placeholder", value: "Serie oder Film"),
-                      .custom(name: "aria-label", value: "Serie oder Film suchen"),
+                      .custom(name: "placeholder", value: loc("Serie oder Film", "Series or movie")),
+                      .custom(name: "aria-label", value: loc("Serie oder Film suchen", "Search for a series or movie")),
                       .hx.get("/search/results"), .custom(name: "hx-trigger", value: "input changed delay:300ms, search"),
                       .hx.target("#results"), .hx.swap(.outerHTML))
             }
@@ -43,8 +43,8 @@ struct SearchPage: HTML {
 struct TokenHint: HTML {
     var body: some HTML {
         p(.class("notice")) {
-            "Für die Suche brauchst du einen eigenen TMDB-Token. Hinterlege ihn unter "
-            a(.href("/account")) { "Konto" }
+            loc("Für die Suche brauchst du einen eigenen TMDB-Token. Hinterlege ihn unter ", "To search, you need your own TMDB token. Add it under ")
+            a(.href("/account")) { loc("Konto", "Account") }
             "."
         }
     }
@@ -71,7 +71,7 @@ struct SearchResults: HTML {
                             strong { item.result.name }
                             if let year = item.result.year { span(.class("muted")) { " (\(year))" } }
                             div {
-                                span(.class("badge")) { item.result.kind == .tv ? "Serie" : "Film" }
+                                span(.class("badge")) { item.result.kind == .tv ? loc("Serie", "Series") : loc("Film", "Movie") }
                                 if let status = item.status { " "; span(.class("badge")) { status } }
                                 if let rating = item.rating { " "; span(.class("rating")) { "★ \(rating)" } }
                             }
@@ -96,10 +96,10 @@ struct SearchWatchLaterButton: HTML {
 
     var body: some HTML {
         if onList {
-            span(.class("watch-later-add done"), .custom(name: "title", value: "Steht auf „Später ansehen“")) { "✓ Später" }
+            span(.class("watch-later-add done"), .custom(name: "title", value: loc("Steht auf „Später ansehen“", "On “Watch later”"))) { loc("✓ Später", "✓ Later") }
         } else {
             button(.class("watch-later-add"), .hx.post("/watch-later"), .hx.vals(#"{"kind":"\#(kind.rawValue)","tmdbID":"\#(tmdbID)"}"#),
-                   .hx.swap(.outerHTML), .custom(name: "aria-label", value: "Zu „Später ansehen“ hinzufügen")) { "+ Später" }
+                   .hx.swap(.outerHTML), .custom(name: "aria-label", value: loc("Zu „Später ansehen“ hinzufügen", "Add to “Watch later”"))) { loc("+ Später", "+ Later") }
         }
     }
 }

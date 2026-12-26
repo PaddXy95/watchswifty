@@ -68,7 +68,6 @@ struct LocalizationTests {
         "Catalog/CatalogMaintenance.swift",
         "Catalog/CatalogService.swift",
         "Catalog/DailyRefresh.swift",
-        "Catalog/Genre.swift",
         "Catalog/LibraryRefresh.swift",
         "Config/AppConfig.swift",
         "Config/AppVersion.swift",
@@ -96,46 +95,24 @@ struct LocalizationTests {
         "Notify/NotificationSettingsService.swift",
         "Notify/NotificationTexts.swift",
         "Notify/WebhookSender.swift",
-        "TMDB/TMDBClient.swift",
-        "Tracking/HistoryController.swift",
-        "Tracking/SearchService.swift",
         "Tracking/StatsService.swift",
-        "Tracking/StreamingService.swift",
-        "Tracking/TitleController.swift",
         "Web/AssetVersion.swift",
-        "Web/Components/AvailabilityBlock.swift",
-        "Web/Components/CommentBox.swift",
-        "Web/Components/ContinueCardView.swift",
-        "Web/Components/FollowToggle.swift",
-        "Web/Components/HistoryRow.swift",
         "Web/Components/ImportComponents.swift",
         "Web/Components/LibraryRefreshStatus.swift",
-        "Web/Components/NewEpisodesBox.swift",
-        "Web/Components/RatingControl.swift",
-        "Web/Components/SeasonSection.swift",
         "Web/Components/StatsCharts.swift",
         "Web/Components/StreamingProviders.swift",
-        "Web/Components/WatchForm.swift",
-        "Web/Components/WatchLaterToggle.swift",
-        "Web/Components/WatchList.swift",
         "Web/Pages/AccountPage.swift",
         "Web/Pages/AdminUsersPage.swift",
         "Web/Pages/AuthorizePage.swift",
         "Web/Pages/ForgotPasswordPage.swift",
-        "Web/Pages/HistoryPage.swift",
         "Web/Pages/ImportPage.swift",
-        "Web/Pages/LibraryPage.swift",
         "Web/Pages/LinkConfirmPage.swift",
         "Web/Pages/LoginPage.swift",
-        "Web/Pages/MoviePage.swift",
         "Web/Pages/NewAccountPage.swift",
         "Web/Pages/ResetPasswordPage.swift",
-        "Web/Pages/SearchPage.swift",
-        "Web/Pages/SeriesPage.swift",
         "Web/Pages/StandardImportPage.swift",
         "Web/Pages/StatsPage.swift",
         "Web/Pages/SystemPage.swift",
-        "Web/Pages/WatchLaterPage.swift",
         "Web/Pages/YearReviewPage.swift",
         "configure.swift",
     ]
@@ -188,6 +165,63 @@ struct LocalizationTests {
         #expect(foreign.0 == .forbidden)
         #expect(foreign.1 == "Anfrage abgelehnt: Herkunft passt nicht zur Adresse." + hint)
         #expect(HTMLErrorMiddleware.describe(OriginError.missing, path: "/x").1 == "Anfrage abgelehnt: Herkunft fehlt." + hint)
+    }
+
+    // MARK: Tracking
+
+    /// Body of a GET request of the English user.
+    func page(_ app: Application, _ path: String, _ headers: HTTPHeaders) async throws -> String {
+        var body = ""
+        try await app.testing().test(.GET, path, headers: headers) { res async in
+            #expect(res.status == .ok, "\(path)")
+            body = res.body.string
+        }
+        return body
+    }
+
+    @Test func seriesPageInEnglish() async throws {
+        try await withEnglishUser { app, _, headers in
+            let title = try await seedSeries(app, tmdbID: 1, name: "Dark", seasons: [0: 1, 1: 3])
+            let series = try await page(app, "/tv/1", headers)
+            for text in ["Season 1 · 0/3 watched", "Specials · 0/1 watched", "🔔 Follow", "Availability", "Watched whole series"] {
+                #expect(series.contains(text), "\(text)")
+            }
+            for (number, left) in [(1, "2 episodes left"), (2, "1 episode left")] {
+                let id = try await episode(app, title, 1, number).requireID()
+                try await app.testing().test(.POST, "/tv/1/episodes/1/\(number)/watch", headers: headers.adding(.htmx)) { res async in
+                    #expect(res.status == .ok, "\(id)")
+                }
+                let home = try await page(app, "/", headers)
+                #expect(home.contains(left))
+                #expect(home.contains("Up next: S01E0\(number + 1) · “Folge 1x\(number + 1)”"))
+            }
+        }
+    }
+
+    @Test func trackingErrorsInEnglish() async throws {
+        try await withEnglishUser { app, _, headers in
+            try await seedMovie(app, tmdbID: 2)
+            for (path, form, message) in [("/movie/2/watch", "day=2999-01-01", "The date is in the future."),
+                                          ("/movie/2/rating", "rating=11", "The rating must be between 1 and 10.")] {
+                var headers = headers.adding(.htmx)
+                headers.contentType = .urlEncodedForm
+                try await app.testing().test(.POST, path, headers: headers, body: ByteBuffer(string: form)) { res async in
+                    #expect(res.status == .unprocessableEntity)
+                    #expect(res.body.string.contains(message))
+                }
+            }
+        }
+    }
+
+    @Test func labelsInEnglish() {
+        AppLanguage.$override.withValue(.english) {
+            #expect([StreamingService.cinema, .purchased, .other].map(\.label) == ["Cinema", "Purchased", "Other"])
+            #expect([Genre.comedy, .crime, .romance, .tvMovie].map(\.label) == ["Comedy", "Crime", "Romance", "TV movie"])
+            #expect(StreamingService.primeVideo.watchLink(for: "Dark")?.url.hasPrefix("https://www.amazon.com/") == true)
+            #expect(TMDBError.unauthorized.description == "invalid token (HTTP 401)")
+            #expect(StreamingSettingsService.regionMessage == "Unknown country.")
+        }
+        #expect(StreamingSettingsService.regionMessage == "Unbekanntes Land.")
     }
 
     // MARK: Source scan
