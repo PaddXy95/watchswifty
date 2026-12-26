@@ -40,7 +40,6 @@ struct LocalizationTests {
     static let pendingFiles: Set<String> = [
         "API/APIAuthorizeController.swift",
         "API/APIContext.swift",
-        "API/APIError.swift",
         "API/APIHandler+Account.swift",
         "API/APIHandler+Admin.swift",
         "API/APIHandler+Availability.swift",
@@ -49,7 +48,6 @@ struct LocalizationTests {
         "API/APIHandler+Series.swift",
         "API/APIHandler+StandardImport.swift",
         "API/APIUpload.swift",
-        "API/DeviceNoticeService.swift",
         "Availability/AvailabilityPass.swift",
         "Catalog/CatalogMaintenance.swift",
         "Catalog/CatalogService.swift",
@@ -57,12 +55,6 @@ struct LocalizationTests {
         "Config/AppConfig.swift",
         "Config/AppVersion.swift",
         "Config/DataDirectory.swift",
-        "Mail/MailSender.swift",
-        "Mail/MailTexts.swift",
-        "Notify/NotificationPass.swift",
-        "Notify/NotificationService.swift",
-        "Notify/NotificationTexts.swift",
-        "Notify/WebhookSender.swift",
         "Web/AssetVersion.swift",
         "configure.swift",
     ]

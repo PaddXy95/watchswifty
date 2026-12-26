@@ -25,11 +25,12 @@ struct DeviceNoticeService {
             let link = try await notifications.baseURL().map { "\($0)/account" }
             try await notifications.send(NotificationTexts.newDevice(username: user.username, device: deviceName, at: now, link: link),
                                          to: user)
-            logger.info("Geräte-Hinweis an \(who) verschickt")
+            logger.info(.loc("Geräte-Hinweis an \(who) verschickt", "Device notice sent to \(who)"))
         } catch let error as NotifyError {
-            logger.warning("Geräte-Hinweis für \(who) fehlgeschlagen: \(error.message)")
+            logger.warning(.loc("Geräte-Hinweis für \(who) fehlgeschlagen: \(error.message)", "Device notice for \(who) failed: \(error.message)"))
         } catch {
-            logger.warning("Geräte-Hinweis für \(who) fehlgeschlagen: \(String(describing: type(of: error)))")
+            logger.warning(.loc("Geräte-Hinweis für \(who) fehlgeschlagen: \(String(describing: type(of: error)))",
+                               "Device notice for \(who) failed: \(String(describing: type(of: error)))"))
         }
     }
 }

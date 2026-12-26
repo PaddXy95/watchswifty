@@ -42,7 +42,7 @@ struct StandardImportController {
         do {
             summary = try await ImportEntryService(db: req.db)
                 .upload(userID: try req.userID, data: Data(input.file.data.readableBytesView))
-        } catch let error as APIError where error == .payloadTooLarge {
+        } catch let error as APIError where error.status == .payloadTooLarge {
             throw Abort(.payloadTooLarge)
         } catch let error as APIError {
             return try await render(req, status: .unprocessableEntity, error: error.message)

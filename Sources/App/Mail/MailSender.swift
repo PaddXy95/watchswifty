@@ -3,60 +3,79 @@ import NIOCore
 import NIOSSL
 import SwiftySMTPClient
 
-/// A failed send, with a German message for admins (addresses masked, never credentials).
+/// A failed send, with a localized message for admins (addresses masked, never credentials).
 struct MailError: Error, Equatable, Sendable {
-    /// German error text for admins.
+    /// Localized error text for admins.
     let message: String
+    /// What went wrong, for decisions; the text is only for people.
+    let code: Code
+
+    /// The cases callers tell apart.
+    enum Code: Sendable { case notConfigured, timeout, failed }
+
+    /// - Parameters:
+    ///   - message: The localized text.
+    ///   - code: The case; `.failed` unless a caller has to tell it apart.
+    init(message: String, code: Code = .failed) {
+        self.message = message
+        self.code = code
+    }
 
     /// Mail is not set up (no stored settings).
-    static let notConfigured = MailError(message: "Der Mail-Versand ist nicht eingerichtet.")
+    static var notConfigured: MailError { MailError(message: loc("Der Mail-Versand ist nicht eingerichtet.", "Mail is not set up."), code: .notConfigured) }
     /// The mail server did not answer within the deadline.
-    static let timeout = MailError(message: "Der Mailserver hat nicht rechtzeitig geantwortet.")
+    static var timeout: MailError { MailError(message: loc("Der Mailserver hat nicht rechtzeitig geantwortet.",
+                                                           "The mail server did not answer in time."), code: .timeout) }
 
     /// The configured CA file cannot be read or contains no certificates.
     /// - Parameter path: The CA file path.
     /// - Returns: The error.
     static func caFileUnreadable(_ path: String) -> MailError {
-        MailError(message: "CA-Datei \(path) nicht lesbar.")
+        MailError(message: loc("CA-Datei \(path) nicht lesbar.", "CA file \(path) is not readable."))
     }
 
-    /// Translates an SMTP client error into a German message with all addresses masked.
+    /// Translates an SMTP client error into a localized message with all addresses masked.
     /// - Parameter error: The SwiftySMTPClient error.
     /// - Returns: The error.
     static func smtp(_ error: SMTPClientError) -> MailError {
         let message: String
         switch error {
         case .connectFailed(let detail):
-            message = "Mailserver nicht erreichbar (\(detail))."
+            message = loc("Mailserver nicht erreichbar (\(detail)).", "Cannot reach the mail server (\(detail)).")
         case .tlsFailed(let detail):
-            message = "TLS-Verbindung fehlgeschlagen – Zertifikat prüfen (CA-Datei, Servername): \(detail)"
+            message = loc("TLS-Verbindung fehlgeschlagen – Zertifikat prüfen (CA-Datei, Servername): \(detail)",
+                          "TLS connection failed – check the certificate (CA file, server name): \(detail)")
         case .timeout:
-            message = timeout.message
+            return .timeout
         case .connectionClosed(let stage):
-            message = "Der Mailserver hat die Verbindung beendet (\(stage.rawValue))."
+            message = loc("Der Mailserver hat die Verbindung beendet (\(stage.rawValue)).", "The mail server closed the connection (\(stage.rawValue)).")
         case .malformedReply:
-            message = "Unerwartete Antwort vom Mailserver."
+            message = loc("Unerwartete Antwort vom Mailserver.", "Unexpected answer from the mail server.")
         case .rejected(.auth, let reply):
-            message = "Anmeldung am Mailserver abgelehnt (\(reply.code)) – Benutzer und Passwort prüfen."
+            message = loc("Anmeldung am Mailserver abgelehnt (\(reply.code)) – Benutzer und Passwort prüfen.",
+                          "The mail server rejected the sign-in (\(reply.code)) – check user and password.")
         case .rejected(.rcptTo, let reply):
-            message = "Empfänger abgelehnt (\(reply.code)): \(reply.text)"
+            message = loc("Empfänger abgelehnt (\(reply.code)): \(reply.text)", "Recipient rejected (\(reply.code)): \(reply.text)")
         case .rejected(.mailFrom, let reply):
-            message = "Absender abgelehnt (\(reply.code)): \(reply.text)"
+            message = loc("Absender abgelehnt (\(reply.code)): \(reply.text)", "Sender rejected (\(reply.code)): \(reply.text)")
         case .rejected(_, let reply):
-            message = "Der Mailserver hat abgelehnt (\(reply.code)): \(reply.text)"
+            message = loc("Der Mailserver hat abgelehnt (\(reply.code)): \(reply.text)", "The mail server rejected the mail (\(reply.code)): \(reply.text)")
         case .startTLSNotOffered:
-            message = "Der Mailserver bietet kein STARTTLS an – Verschlüsselung prüfen."
+            message = loc("Der Mailserver bietet kein STARTTLS an – Verschlüsselung prüfen.", "The mail server does not offer STARTTLS – check the encryption.")
         case .authNotOffered:
-            message = "Der Mailserver bietet keine Anmeldung an – Benutzer leer lassen oder Verschlüsselung prüfen."
+            message = loc("Der Mailserver bietet keine Anmeldung an – Benutzer leer lassen oder Verschlüsselung prüfen.",
+                          "The mail server does not offer sign-in – leave the user empty or check the encryption.")
         case .eightBitNotSupported:
-            message = "Der Mailserver nimmt die Nachricht nicht an (8BITMIME fehlt)."
+            message = loc("Der Mailserver nimmt die Nachricht nicht an (8BITMIME fehlt).", "The mail server does not accept the message (8BITMIME missing).")
         case .messageTooLarge:
-            message = "Die Nachricht ist für den Mailserver zu groß."
+            message = loc("Die Nachricht ist für den Mailserver zu groß.", "The message is too large for the mail server.")
         // Neither text repeats the rejected value: it could be an address or an AUTH line with credentials.
         case .invalidAddress:
-            message = "Ungültige Mail-Adresse (Zeilenumbruch, Leerzeichen, < oder > oder Nicht-ASCII-Zeichen) – nichts gesendet."
+            message = loc("Ungültige Mail-Adresse (Zeilenumbruch, Leerzeichen, < oder > oder Nicht-ASCII-Zeichen) – nichts gesendet.",
+                          "Invalid mail address (line break, space, < or > or non-ASCII characters) – nothing sent.")
         case .invalidCommand(let stage):
-            message = "Ein SMTP-Befehl enthielte einen Zeilenumbruch (\(stage.rawValue)) – Benutzer und Adressen prüfen; nichts gesendet."
+            message = loc("Ein SMTP-Befehl enthielte einen Zeilenumbruch (\(stage.rawValue)) – Benutzer und Adressen prüfen; nichts gesendet.",
+                          "An SMTP command would contain a line break (\(stage.rawValue)) – check user and addresses; nothing sent.")
         }
         return MailError(message: EmailAddress.maskAll(in: message))
     }
@@ -94,7 +113,7 @@ struct LiveMailSender: MailSender {
         do {
             client = try SMTPClient(configuration: configuration)
         } catch {
-            throw MailError(message: "TLS-Einstellungen ungültig – CA-Datei prüfen.")
+            throw MailError(message: loc("TLS-Einstellungen ungültig – CA-Datei prüfen.", "TLS settings invalid – check the CA file."))
         }
         do throws(SMTPClientError) {
             try await client.send(from: from, recipients: [to], message: message)

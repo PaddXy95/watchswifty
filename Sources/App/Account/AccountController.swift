@@ -168,7 +168,7 @@ struct AccountController {
         do {
             try await req.notifications.send(NotificationTexts.test(username: user.username), to: user)
         } catch let error as NotifyError {
-            return try await page(req, open: .notifications, status: error == .notConfigured ? .unprocessableEntity : .serviceUnavailable, error: error.message)
+            return try await page(req, open: .notifications, status: error.code == .notConfigured ? .unprocessableEntity : .serviceUnavailable, error: error.message)
         }
         return try await page(req, open: .notifications, notice: loc("Testnachricht gesendet.", "Test message sent."))
     }

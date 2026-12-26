@@ -9,47 +9,65 @@ struct APIError: Error, Sendable, Equatable {
     let code: String
     let message: String
 
-    static let unauthorized = APIError(status: .unauthorized, code: "unauthorized", message: "Nicht angemeldet – bitte die App neu verbinden.")
-    static let tokenExpired = APIError(status: .unauthorized, code: "tokenExpired", message: "Die Anmeldung ist abgelaufen – bitte die App neu verbinden.")
-    static let forbidden = APIError(status: .forbidden, code: "forbidden", message: "Kein Zugriff.")
-    static let notFound = APIError(status: .notFound, code: "notFound", message: "Nicht gefunden.")
-    static let invalidGrant = APIError(status: .badRequest, code: "invalidGrant", message: "Der Anmeldecode ist ungültig oder abgelaufen.")
-    static let selfAction = APIError(status: .unprocessableEntity, code: "selfAction", message: "Das geht nicht für das eigene Konto.")
-    static let noPassword = APIError(status: .conflict, code: "noPassword", message: "Dieses Konto hat kein Passwort.")
-    static let payloadTooLarge = APIError(status: .payloadTooLarge, code: "payloadTooLarge", message: "Die Datei ist zu groß.")
+    static var unauthorized: APIError {
+        APIError(status: .unauthorized, code: "unauthorized",
+                 message: loc("Nicht angemeldet – bitte die App neu verbinden.", "Not signed in – please connect the app again."))
+    }
+    static var tokenExpired: APIError {
+        APIError(status: .unauthorized, code: "tokenExpired",
+                 message: loc("Die Anmeldung ist abgelaufen – bitte die App neu verbinden.", "The sign-in has expired – please connect the app again."))
+    }
+    static var forbidden: APIError { APIError(status: .forbidden, code: "forbidden", message: loc("Kein Zugriff.", "No access.")) }
+    static var notFound: APIError { APIError(status: .notFound, code: "notFound", message: loc("Nicht gefunden.", "Not found.")) }
+    static var invalidGrant: APIError {
+        APIError(status: .badRequest, code: "invalidGrant",
+                 message: loc("Der Anmeldecode ist ungültig oder abgelaufen.", "The sign-in code is invalid or has expired."))
+    }
+    static var selfAction: APIError {
+        APIError(status: .unprocessableEntity, code: "selfAction",
+                 message: loc("Das geht nicht für das eigene Konto.", "This does not work for your own account."))
+    }
+    static var noPassword: APIError {
+        APIError(status: .conflict, code: "noPassword",
+                 message: loc("Dieses Konto hat kein Passwort.", "This account has no password."))
+    }
+    static var payloadTooLarge: APIError {
+        APIError(status: .payloadTooLarge, code: "payloadTooLarge",
+                 message: loc("Die Datei ist zu groß.", "The file is too large."))
+    }
 
     /// 422 `mailNotConfigured`: no mail server is set up.
-    /// - Parameter message: The German message.
+    /// - Parameter message: The localized message.
     /// - Returns: The error.
     static func mailNotConfigured(_ message: String = MailError.notConfigured.message) -> APIError {
         APIError(status: .unprocessableEntity, code: "mailNotConfigured", message: message)
     }
 
     /// 503, never 502/504: proxies like Cloudflare replace those with their own page and hide the message.
-    /// - Parameter message: The German reason.
+    /// - Parameter message: The localized reason.
     /// - Returns: The error (`mailFailed`).
     static func mailFailed(_ message: String) -> APIError {
         APIError(status: .serviceUnavailable, code: "mailFailed", message: message)
     }
 
     /// 422 `notificationsNotConfigured`: no notification channel is set up.
-    /// - Parameter message: The German message.
+    /// - Parameter message: The localized message.
     /// - Returns: The error.
     static func notificationsNotConfigured(_ message: String = NotifyError.notConfigured.message) -> APIError {
         APIError(status: .unprocessableEntity, code: "notificationsNotConfigured", message: message)
     }
 
     /// 503 like `mailFailed`.
-    /// - Parameter message: The German reason.
+    /// - Parameter message: The localized reason.
     /// - Returns: The error (`notifyFailed`).
     static func notifyFailed(_ message: String) -> APIError {
         APIError(status: .serviceUnavailable, code: "notifyFailed", message: message)
     }
 
     /// `PASSWORD_LOGIN=false`: passwords can be neither used nor set.
-    /// - Parameter message: The German message.
+    /// - Parameter message: The localized message.
     /// - Returns: The error (409 `passwordLoginDisabled`).
-    static func passwordLoginDisabled(_ message: String = "Der Passwort-Login ist abgeschaltet.") -> APIError {
+    static func passwordLoginDisabled(_ message: String = loc("Der Passwort-Login ist abgeschaltet.", "Password sign-in is off.")) -> APIError {
         APIError(status: .conflict, code: "passwordLoginDisabled", message: message)
     }
 
@@ -57,17 +75,18 @@ struct APIError: Error, Sendable, Equatable {
     /// - Parameter name: The provider's display name.
     /// - Returns: The error (409 `emailFromProvider`).
     static func emailFromProvider(name: String) -> APIError {
-        APIError(status: .conflict, code: "emailFromProvider", message: "Die Adresse kommt von \(name) – bitte dort ändern.")
+        APIError(status: .conflict, code: "emailFromProvider",
+                 message: loc("Die Adresse kommt von \(name) – bitte dort ändern.", "The address comes from \(name) – please change it there."))
     }
 
-    /// 422 `validation` with a German message for the user.
+    /// 422 `validation` with a localized message for the user.
     /// - Parameter message: The message.
     /// - Returns: The error.
     static func validation(_ message: String) -> APIError {
         APIError(status: .unprocessableEntity, code: "validation", message: message)
     }
 
-    /// Maps any error thrown while answering an API request; reuses the web UI's German messages.
+    /// Maps any error thrown while answering an API request; reuses the web UI's messages.
     /// - Parameters:
     ///   - error: The thrown error.
     ///   - path: The request path (passed to `HTMLErrorMiddleware.describe`).
@@ -77,9 +96,9 @@ struct APIError: Error, Sendable, Equatable {
         case let error as APIError:
             return error
         case let error as MailError:
-            return error == .notConfigured ? .mailNotConfigured() : .mailFailed(error.message)
+            return error.code == .notConfigured ? .mailNotConfigured() : .mailFailed(error.message)
         case let error as NotifyError:
-            return error == .notConfigured ? .notificationsNotConfigured() : .notifyFailed(error.message)
+            return error.code == .notConfigured ? .notificationsNotConfigured() : .notifyFailed(error.message)
         case let error as WebhookError:
             return .notifyFailed(error.message)
         case let error as ServerError:
@@ -93,11 +112,12 @@ struct APIError: Error, Sendable, Equatable {
             case 415: "unsupportedMediaType"
             default: "validation"
             }
-            return APIError(status: status, code: code, message: "Ungültige Anfrage: \(error.underlyingError.localizedDescription)")
+            return APIError(status: status, code: code, message: loc("Ungültige Anfrage: \(error.underlyingError.localizedDescription)",
+                                                                     "Invalid request: \(error.underlyingError.localizedDescription)"))
         case TMDBError.missingToken:
             return APIError(status: .unprocessableEntity, code: "missingTMDBToken", message: TMDBError.missingToken.description)
         case TMDBError.notFound:
-            return APIError(status: .notFound, code: "notFound", message: "Bei TMDB nicht gefunden.")
+            return APIError(status: .notFound, code: "notFound", message: loc("Bei TMDB nicht gefunden.", "Not found on TMDB."))
         case let error as TMDBError:
             let (_, message) = HTMLErrorMiddleware.describe(error, path: path)
             return APIError(status: .serviceUnavailable, code: "tmdbUnavailable", message: message)
