@@ -7,7 +7,7 @@ struct OIDCController {
     /// Registers the `/auth/oidc/*` routes behind the session authenticator.
     /// - Parameter app: The application.
     func register(on app: Application) {
-        let sessioned = app.grouped(User.sessionAuthenticator()).grouped("auth", "oidc")
+        let sessioned = app.sessioned.grouped("auth", "oidc")
         sessioned.get("start", use: start)
         sessioned.get("callback", use: callback)
         sessioned.get("new-account", use: newAccountPage)

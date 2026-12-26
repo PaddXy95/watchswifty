@@ -16,7 +16,7 @@ func routes(_ app: Application) throws {
     OIDCController().register(on: app)
     PasswordResetController().register(on: app)
 
-    let protected = app.grouped(User.sessionAuthenticator(), AuthRedirectMiddleware())
+    let protected = app.sessioned.grouped(AuthRedirectMiddleware())
     HomeController().register(on: protected)
     HistoryController().register(on: protected)
     LibraryController().register(on: protected)

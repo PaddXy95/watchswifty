@@ -22,7 +22,7 @@ struct PasswordResetController {
     /// Registers `GET`/`POST /reset-password` and `GET`/`POST /forgot-password` behind the session authenticator.
     /// - Parameter routes: The public routes builder.
     func register(on routes: any RoutesBuilder) {
-        let sessioned = routes.grouped(User.sessionAuthenticator())
+        let sessioned = routes.sessioned
         sessioned.get("reset-password", use: show)
         sessioned.post("reset-password", use: submit)
         sessioned.get("forgot-password", use: forgotPage)

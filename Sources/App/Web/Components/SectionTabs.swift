@@ -9,7 +9,7 @@ struct SectionTabs: HTML {
     /// Identifies a tab, so the current page's tab can be marked active.
     enum Tab: String { case titles, history, settings, importing, system, users }
 
-    /// The tabs in order, as (tab, German label, link target).
+    /// The tabs in order, as (tab, label, link target).
     let tabs: [(Tab, String, String)]
     /// The tab of the current page.
     let active: Tab
@@ -18,25 +18,25 @@ struct SectionTabs: HTML {
     /// - Parameter active: The tab of the current page.
     /// - Returns: The tab bar.
     static func library(_ active: Tab) -> SectionTabs {
-        SectionTabs(tabs: [(.titles, "Titel", "/library"), (.history, "Verlauf", "/history")], active: active)
+        SectionTabs(tabs: [(.titles, loc("Titel", "Titles"), "/library"), (.history, loc("Verlauf", "History"), "/history")], active: active)
     }
 
     /// Tabs of the account: „Einstellungen“ (settings, `/account`) and „Import“ (`/import`).
     /// - Parameter active: The tab of the current page.
     /// - Returns: The tab bar.
     static func account(_ active: Tab) -> SectionTabs {
-        SectionTabs(tabs: [(.settings, "Einstellungen", "/account"), (.importing, "Import", "/import")], active: active)
+        SectionTabs(tabs: [(.settings, loc("Einstellungen", "Settings"), "/account"), (.importing, "Import", "/import")], active: active)
     }
 
     /// Tabs of the admin area: „System“ (`/admin/system`) and „Benutzer“ (users, `/admin/users`).
     /// - Parameter active: The tab of the current page.
     /// - Returns: The tab bar.
     static func admin(_ active: Tab) -> SectionTabs {
-        SectionTabs(tabs: [(.system, "System", "/admin/system"), (.users, "Benutzer", "/admin/users")], active: active)
+        SectionTabs(tabs: [(.system, "System", "/admin/system"), (.users, loc("Benutzer", "Users"), "/admin/users")], active: active)
     }
 
     var body: some HTML {
-        nav(.class("section-tabs"), .custom(name: "aria-label", value: "Bereiche"), .hx.boost(true)) {
+        nav(.class("section-tabs"), .custom(name: "aria-label", value: loc("Bereiche", "Sections")), .hx.boost(true)) {
             for (tab, label, href) in tabs {
                 a(.href(href)) { label }
                     .attributes(.class("active"), .custom(name: "aria-current", value: "page"), when: tab == active)

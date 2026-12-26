@@ -9,9 +9,11 @@ func withTestApp(config: AppConfig = .testing, tmdb: FakeTMDBClient = FakeTMDBCl
                  _ test: (Application) async throws -> Void) async throws {
     let app = try await Application.make(.testing)
     do {
-        try await configure(app, config: config, tmdbProvider: TMDBProvider { _ in tmdb }, releaseFetcher: releases,
-                            mailSender: mail, oidcProvider: oidc, webhookSender: webhook)
-        try await test(app)
+        try await AppLanguage.$override.withValue(config.language) {
+            try await configure(app, config: config, tmdbProvider: TMDBProvider { _ in tmdb }, releaseFetcher: releases,
+                                mailSender: mail, oidcProvider: oidc, webhookSender: webhook)
+            try await test(app)
+        }
     } catch {
         try await app.asyncShutdown()
         throw error

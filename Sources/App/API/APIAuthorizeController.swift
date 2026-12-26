@@ -22,7 +22,7 @@ struct APIAuthorizeController {
     /// Registers `GET` and `POST /api/auth/authorize` with session authentication (signing in is handled by the pages).
     /// - Parameter routes: The routes builder to register on.
     func register(on routes: any RoutesBuilder) {
-        let sessioned = routes.grouped(User.sessionAuthenticator())
+        let sessioned = routes.sessioned
         sessioned.get("api", "auth", "authorize", use: show)
         sessioned.post("api", "auth", "authorize", use: decide)
     }

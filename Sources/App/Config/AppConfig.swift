@@ -18,6 +18,7 @@ enum ConfigError: Error, Equatable, CustomStringConvertible {
 
 /// Server configuration, read from the environment at startup (`entrypoint.swift`) or built for tests (`testing`).
 struct AppConfig: Sendable {
+    /// Language tag for TMDB requests (`de-DE`, `en-US`); also decides the UI language (`language`).
     var tmdbLanguage: String
     var databasePath: String
     var host: String
@@ -63,7 +64,7 @@ struct AppConfig: Sendable {
         let publicOrigins = (value("PUBLIC_ORIGIN") ?? "").split(separator: ",")
             .map { OriginCheckMiddleware.normalizeOrigin(String($0)) }.filter { !$0.isEmpty }
         var config = AppConfig(
-            tmdbLanguage: value("TMDB_LANGUAGE") ?? "de-DE",
+            tmdbLanguage: tmdbLanguage(env),
             databasePath: value("DATABASE_PATH") ?? "/data/watchswifty.sqlite",
             host: value("HOST") ?? "0.0.0.0",
             port: value("PORT").flatMap(Int.init) ?? 8080,
@@ -87,6 +88,17 @@ struct AppConfig: Sendable {
         return config
     }
 
+    /// `TMDB_LANGUAGE` with a hyphen, as TMDB expects it (`de_AT` → `de-AT`); `de-DE` when unset or blank.
+    /// - Parameter env: The process environment.
+    /// - Returns: The language tag.
+    static func tmdbLanguage(_ env: [String: String]) -> String {
+        let tag = (env["TMDB_LANGUAGE"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "_", with: "-")
+        return tag.isEmpty ? "de-DE" : tag
+    }
+
+    /// The language of UI, mails and log.
+    var language: AppLanguage { AppLanguage(tmdbLanguage: tmdbLanguage) }
+
     /// Configuration for tests: in-memory SQLite, bcrypt cost 4, no login delay, background jobs off and today pinned
     /// to `2026-11-07`.
     static var testing: AppConfig {
@@ -102,6 +114,13 @@ struct AppConfig: Sendable {
             bcryptCost: 4
         )
         config.today = { "2026-11-07" }
+        return config
+    }
+
+    /// `testing` on an English server.
+    static var testingEnglish: AppConfig {
+        var config = testing
+        config.tmdbLanguage = "en-US"
         return config
     }
 

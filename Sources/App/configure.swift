@@ -44,6 +44,7 @@ func configure(_ app: Application, config: AppConfig, tmdbProvider: TMDBProvider
     app.passwords.use(.bcrypt(cost: config.bcryptCost))
     app.dummyPasswordHash = try app.password.hash([UInt8].random(count: 16).base64)
     app.middleware = Middlewares()
+    app.middleware.use(LanguageMiddleware())
     app.middleware.use(FrameDenyMiddleware())
     app.middleware.use(HTMLErrorMiddleware())
     app.middleware.use(FileMiddleware(publicDirectory: app.directory.publicDirectory))
@@ -55,6 +56,7 @@ func configure(_ app: Application, config: AppConfig, tmdbProvider: TMDBProvider
               isSecure: false, isHTTPOnly: true, sameSite: .lax)
     }
     app.middleware.use(app.sessions.middleware)
+    app.middleware.use(LanguageMiddleware())   // the session middleware loses task-local values
     app.http.server.configuration.hostname = config.host
     app.http.server.configuration.port = config.port
 

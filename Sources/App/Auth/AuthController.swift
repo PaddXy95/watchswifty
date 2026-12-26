@@ -15,7 +15,7 @@ struct AuthController {
     /// Registers the login and logout routes behind the session authenticator.
     /// - Parameter routes: The public routes builder.
     func register(on routes: any RoutesBuilder) {
-        let sessioned = routes.grouped(User.sessionAuthenticator())
+        let sessioned = routes.sessioned
         sessioned.get("login", use: loginPage)
         sessioned.post("login", use: login)
         sessioned.post("logout", use: logout)

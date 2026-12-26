@@ -21,23 +21,26 @@ struct ContinuePage: HTML {
     private var hasAside: Bool { !newEpisodes.isEmpty || !upcoming.isEmpty }
 
     var body: some HTML {
-        PageLayout(title: "Weiterschauen", nav: nav) {
-            h1 { "Weiterschauen" }
+        PageLayout(title: loc("Weiterschauen", "Continue watching"), nav: nav) {
+            h1 { loc("Weiterschauen", "Continue watching") }
             div(.class(hasAside ? "home with-aside" : "home")) {
                 if hasAside { NewEpisodesBox(notes: newEpisodes, upcoming: upcoming) }
                 div(.class("home-main")) {
                     if cards.isEmpty {
-                        p(.class("muted")) { "Noch nichts zum Weiterschauen." }
+                        p(.class("muted")) { loc("Noch nichts zum Weiterschauen.", "Nothing to continue watching yet.") }
                     }
                     div(.class("card-list")) {
                         for card in cards { ContinueCardView(card: card) }
                     }
             if hiddenCount > 0 {
                 p(.class("muted more-link")) {
-                    a(.href("/?all=1")) { hiddenCount == 1 ? "1 ältere Serie anzeigen" : "\(hiddenCount) ältere Serien anzeigen" }
+                    a(.href("/?all=1")) { 
+                        hiddenCount == 1 ? loc("1 ältere Serie anzeigen", "Show 1 older series")
+                            : loc("\(hiddenCount) ältere Serien anzeigen", "Show \(hiddenCount) older series")
+                    }
                 }
             } else if showingAll {
-                p(.class("muted more-link")) { a(.href("/")) { "Nur letzte 3 Monate" } }
+                p(.class("muted more-link")) { a(.href("/")) { loc("Nur letzte 3 Monate", "Last 3 months only") } }
             }
                 }
             }
