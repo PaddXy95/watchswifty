@@ -98,7 +98,8 @@ func usesTitle(userID: UUID, title: Title, on db: any Database) async throws -> 
 /// handled oldest first:
 /// - titles nobody uses (see ``titleUsers(on:)``) are deleted with their episodes, but not for their language alone;
 /// - titles with at least one user who has a TMDB token are re-fetched with one of those users' tokens (never a
-///   stranger's), at most `refreshLimit` per pass;
+///   stranger's), at most `refreshLimit` attempts per pass, failed ones included; a token TMDB rejects is tried once per
+///   pass and costs no attempt;
 /// - titles whose users have no token keep their data until 180 days without a refresh, then their TMDB texts are
 ///   cleared.
 ///
@@ -111,7 +112,7 @@ func usesTitle(userID: UUID, title: Title, on db: any Database) async throws -> 
 ///   - cipher: Decrypts the users' stored TMDB tokens.
 ///   - logger: Receives deleted and cleared titles, warnings and errors.
 ///   - now: The reference time for the age limits.
-///   - refreshLimit: Maximum number of TMDB refreshes in this pass.
+///   - refreshLimit: Maximum number of titles this pass tries to load from TMDB.
 /// - Returns: What the pass refreshed, deleted and cleared.
 func maintainCatalog(db: any Database, provider: TMDBProvider, cipher: TokenCipher, logger: Logger, now: Date = .now,
                      refreshLimit: Int = CatalogMaintenance.refreshesPerPass) async -> MaintenanceResult {
@@ -131,6 +132,8 @@ func maintainCatalog(db: any Database, provider: TMDBProvider, cipher: TokenCiph
                 user.id.flatMap { id in cipher.open(user.tmdbToken).map { (id, $0) } }
             }, uniquingKeysWith: { a, _ in a })
 
+            var attempts = 0
+            var rejected: Set<String> = []
             for title in stale {
                 guard let titleID = title.id else { continue }
                 let owners = users[titleID] ?? []
@@ -147,14 +150,22 @@ func maintainCatalog(db: any Database, provider: TMDBProvider, cipher: TokenCiph
                 // Only the tokens of those who use the title, never a stranger's; the next one when TMDB rejects one.
                 let ownerTokens = owners.sorted(by: { $0.uuidString < $1.uuidString }).compactMap { tokens[$0] }
                 if !ownerTokens.isEmpty {
-                    guard result.refreshed < refreshLimit else { continue }
+                    let usable = ownerTokens.filter { !rejected.contains($0) }
+                    guard attempts < refreshLimit, !usable.isEmpty else { continue }
                     do {
-                        if try await withAcceptedToken(ownerTokens, {
-                            try await CatalogService(db: db, tmdb: provider.make($0)).refresh(title, now: now)
+                        attempts += 1
+                        if try await withAcceptedToken(usable, { token in
+                            do {
+                                try await CatalogService(db: db, tmdb: provider.make(token)).refresh(title, now: now)
+                            } catch TMDBError.unauthorized {
+                                rejected.insert(token)
+                                throw TMDBError.unauthorized
+                            }
                         }) {
                             result.refreshed += 1
                         }
                     } catch {
+                        if case TMDBError.unauthorized = error { attempts -= 1 }
                         logger.warning(.loc("TMDB-Cache: \(title.name) nicht aktualisiert: \(error)", "TMDB cache: \(title.name) not refreshed: \(error)"))
                     }
                     continue

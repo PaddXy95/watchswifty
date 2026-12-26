@@ -148,6 +148,40 @@ struct CatalogLanguageTests {
         }
     }
 
+    /// While TMDB is down, a pass must not try the whole catalog, only as many titles as it may load.
+    @Test func failedAttemptsCountTowardsTheLimit() async throws {
+        let tmdb = english()
+        tmdb.failure = .http(503)
+        try await withTestApp(tmdb: tmdb) { app in
+            let user = try await tokenUser(app)
+            for id in 10..<15 { try await watch(app, user, try await loaded(app, try await seedMovie(app, tmdbID: id), "de")) }
+            #expect(await maintain(app, limit: 2) == MaintenanceResult())
+            #expect(tmdb.calls.count == 2)
+        }
+    }
+
+    /// A revoked token is tried once per pass and uses up none of the attempts of the other users' titles.
+    @Test func rejectedTokenDoesNotUseUpTheLimit() async throws {
+        let good = english(), revoked = english()
+        revoked.failure = .unauthorized
+        try await withTestApp { app in
+            let log = LogRecorder()
+            app.logger = log.logger
+            app.tmdbProvider = TMDBProvider(catalogLanguage: "en") { $0 == "revoked" ? revoked : good }
+            let anna = try await createUser(app, "anna", tmdbToken: try app.tokenCipher.seal("revoked"))
+            let ben = try await tokenUser(app, "ben")
+            for id in 10..<15 {
+                try await watch(app, anna, try await loaded(app, try await seedMovie(app, tmdbID: id), "de", age: 5 * Self.day))
+            }
+            let bens = try await loaded(app, try await seedMovie(app, tmdbID: 2), "de")
+            try await watch(app, ben, bens)
+            #expect(await maintain(app, limit: 1) == MaintenanceResult(refreshed: 1))
+            #expect(try await language(app, bens) == "en")
+            #expect(revoked.calls.count == 1)
+            #expect(log.warnings.count == 1)
+        }
+    }
+
     @Test func hintCountsWhatTheButtonLoads() async throws {
         let tmdb = english()
         try await withTestApp(config: .testingEnglish, tmdb: tmdb) { app in
