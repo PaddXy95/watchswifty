@@ -18,7 +18,7 @@ enum APIContext {
     /// - Returns: The request.
     /// - Throws: `APIError` with status 500 (`internal`) when called outside an API request.
     static func request() throws -> Request {
-        guard let current else { throw APIError(status: .internalServerError, code: "internal", message: "Interner Fehler.") }
+        guard let current else { throw APIError(status: .internalServerError, code: "internal", message: loc("Interner Fehler.", "Internal error.")) }
         return current.request
     }
 

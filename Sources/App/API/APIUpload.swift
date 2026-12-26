@@ -21,7 +21,7 @@ func uploadedFile<Payload: Sendable & Hashable>(
         }
         return (data, filename ?? "upload.csv")
     }
-    throw APIError.validation("Keine Datei hochgeladen.")
+    throw APIError.validation(loc("Keine Datei hochgeladen.", "No file uploaded."))
 }
 
 /// Decodes an uploaded CSV as UTF-8 (Windows-1252 as fallback for spreadsheet exports when allowed).
@@ -33,5 +33,5 @@ func uploadedFile<Payload: Sendable & Hashable>(
 func uploadedText(_ data: Data, allowLatin: Bool = false) throws -> String {
     if let text = String(data: data, encoding: .utf8) { return text }
     if allowLatin, let text = String(data: data, encoding: .windowsCP1252) { return text }
-    throw APIError.validation("Die Datei ist nicht UTF-8-kodiert.")
+    throw APIError.validation(loc("Die Datei ist nicht UTF-8-kodiert.", "The file is not UTF-8 encoded."))
 }

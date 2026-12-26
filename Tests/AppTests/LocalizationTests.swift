@@ -38,16 +38,6 @@ struct LocalizationTests {
 
     /// Files whose texts are not translated yet.
     static let pendingFiles: Set<String> = [
-        "API/APIAuthorizeController.swift",
-        "API/APIContext.swift",
-        "API/APIHandler+Account.swift",
-        "API/APIHandler+Admin.swift",
-        "API/APIHandler+Availability.swift",
-        "API/APIHandler+NetflixImport.swift",
-        "API/APIHandler+Notifications.swift",
-        "API/APIHandler+Series.swift",
-        "API/APIHandler+StandardImport.swift",
-        "API/APIUpload.swift",
         "Availability/AvailabilityPass.swift",
         "Catalog/CatalogMaintenance.swift",
         "Catalog/CatalogService.swift",
@@ -292,6 +282,57 @@ struct LocalizationTests {
                                  (.english, "The password must have at least 8 characters."),
                                  (.german, "Passwort muss mindestens 8 Zeichen haben.")] {
             AppLanguage.$override.withValue(language) { #expect(AccountValidation.passwordMessage == text) }
+        }
+    }
+
+    // MARK: App API
+
+    /// Status, code and message of an API error.
+    struct APIFailure: Content, Equatable { var code: String; var message: String }
+
+    /// The same failing requests on a server of each language.
+    func apiFailures(_ config: AppConfig) async throws -> [APIFailure] {
+        var failures: [APIFailure] = []
+        try await withTestApp(config: config) { app in
+            try await AppLanguage.$override.withValue(nil) {
+                let user = try await createUser(app, "anna")
+                let token = try await apiToken(app, user)
+                for (path, headers) in [("/api/v1/me", HTTPHeaders()), ("/api/v1/series/1", .bearer(token)), ("/api/v1/nope", .bearer(token)),
+                                        ("/api/v1/admin/users", .bearer(token))] {
+                    try await app.testing().test(.GET, path, headers: headers) { res async throws in
+                        failures.append(try res.content.decode(APIFailure.self))
+                    }
+                }
+            }
+        }
+        return failures
+    }
+
+    @Test func apiMessagesInEnglish() async throws {
+        let german = try await apiFailures(.testing), english = try await apiFailures(.testingEnglish)
+        #expect(english.first == APIFailure(code: "unauthorized", message: "Not signed in – please reconnect the app."))
+        #expect(english.map(\.code) == german.map(\.code))
+        #expect(zip(english, german).allSatisfy { $0.message != $1.message }, "\(english) \(german)")
+        for failure in english { #expect(germanWords(in: failure.message).isEmpty, "\(failure)") }
+    }
+
+    @Test(arguments: [(AppConfig.testing, ["Deutschland", "Österreich", "Zzyland"], ["DE", "AT", "XX"]),
+                      (.testingEnglish, ["Austria", "Germany", "Zzyland"], ["AT", "DE", "XX"])])
+    func regionsAreNamedInTheServersLanguage(config: AppConfig, names: [String], codes: [String]) async throws {
+        struct Region: Content { var code: String; var name: String }
+        let tmdb = FakeTMDBClient()
+        tmdb.setRegions([TMDBRegion(code: "DE", name: "Allemagne"), TMDBRegion(code: "XX", name: "Zzyland"), TMDBRegion(code: "AT", name: "Autriche")])
+        try await withTestApp(config: config, tmdb: tmdb) { app in
+            try await AppLanguage.$override.withValue(nil) {
+                let user = try await createUser(app, "anna", tmdbToken: try app.tokenCipher.seal("tok"))
+                try await app.testing().test(.GET, "/api/v1/streaming-regions", headers: .bearer(try await apiToken(app, user))) { res async throws in
+                    let regions = try res.content.decode([Region].self)
+                    #expect(regions.map(\.code) == codes)
+                    #expect(regions.map(\.name) == names)
+                }
+                let account = try await page(app, "/account", login(app, "anna"))
+                for name in names { #expect(account.contains(">\(name)</option>"), "\(name)") }
+            }
         }
     }
 

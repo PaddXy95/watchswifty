@@ -11,11 +11,11 @@ struct APIError: Error, Sendable, Equatable {
 
     static var unauthorized: APIError {
         APIError(status: .unauthorized, code: "unauthorized",
-                 message: loc("Nicht angemeldet – bitte die App neu verbinden.", "Not signed in – please connect the app again."))
+                 message: loc("Nicht angemeldet – bitte die App neu verbinden.", "Not signed in – please reconnect the app."))
     }
     static var tokenExpired: APIError {
         APIError(status: .unauthorized, code: "tokenExpired",
-                 message: loc("Die Anmeldung ist abgelaufen – bitte die App neu verbinden.", "The sign-in has expired – please connect the app again."))
+                 message: loc("Die Anmeldung ist abgelaufen – bitte die App neu verbinden.", "The sign-in has expired – please reconnect the app."))
     }
     static var forbidden: APIError { APIError(status: .forbidden, code: "forbidden", message: loc("Kein Zugriff.", "No access.")) }
     static var notFound: APIError { APIError(status: .notFound, code: "notFound", message: loc("Nicht gefunden.", "Not found.")) }

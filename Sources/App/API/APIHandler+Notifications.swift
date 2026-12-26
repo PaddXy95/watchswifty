@@ -22,7 +22,7 @@ extension APIHandler {
     func setNotificationPrefs(_ input: Operations.setNotificationPrefs.Input) async throws -> Operations.setNotificationPrefs.Output {
         let user = try APIContext.requireUser()
         let request = try APIContext.request()
-        guard case let .json(body) = input.body else { throw APIError.validation("Ungültige Anfrage.") }
+        guard case let .json(body) = input.body else { throw APIError.validation(loc("Ungültige Anfrage.", "Invalid request.")) }
         let channel = NotifyChannel(rawValue: body.channel.rawValue) ?? .mail
         try await request.notificationPrefs.save(user: user, announced: body.announced, soon: body.soon, today: body.today, titleAvailable: body.titleAvailable, channel: channel,
                                                  available: try await request.notifications.availableChannels(for: user))
@@ -38,7 +38,7 @@ extension APIHandler {
     func setWebhookKey(_ input: Operations.setWebhookKey.Input) async throws -> Operations.setWebhookKey.Output {
         let user = try APIContext.requireUser()
         let request = try APIContext.request()
-        guard case let .json(body) = input.body else { throw APIError.validation("Ungültige Anfrage.") }
+        guard case let .json(body) = input.body else { throw APIError.validation(loc("Ungültige Anfrage.", "Invalid request.")) }
         // `currentPassword` is ignored (no longer needed, older apps still send it).
         try await request.notificationPrefs.setWebhookKey(user: user, key: body.key)
         return .ok(.init(body: .json(try await Self.notificationPrefs(user, request: request))))
@@ -88,7 +88,7 @@ extension APIHandler {
     ///   for non-admins, `APIError.validation` without a body, errors of `NotificationSettingsService.save`.
     func setNotificationSettings(_ input: Operations.setNotificationSettings.Input) async throws -> Operations.setNotificationSettings.Output {
         _ = try APIContext.requireAdmin()
-        guard case let .json(body) = input.body else { throw APIError.validation("Ungültige Anfrage.") }
+        guard case let .json(body) = input.body else { throw APIError.validation(loc("Ungültige Anfrage.", "Invalid request.")) }
         let saved = try await APIContext.request().notificationSettings.save(dailyRunTime: body.dailyRunTime, webhookURL: body.webhookUrl)
         return .ok(.init(body: .json(Self.adminNotifications(saved))))
     }

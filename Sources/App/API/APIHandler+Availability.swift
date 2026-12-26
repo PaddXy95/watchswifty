@@ -35,7 +35,7 @@ extension APIHandler {
     ///   without a body, `TMDBError` when the series is neither cached for this user nor loadable from TMDB, errors of
     ///   `WatchLaterService`.
     func setSeriesWatchLater(_ input: Operations.setSeriesWatchLater.Input) async throws -> Operations.setSeriesWatchLater.Output {
-        guard case let .json(body) = input.body else { throw APIError.validation("Ungültige Anfrage.") }
+        guard case let .json(body) = input.body else { throw APIError.validation(loc("Ungültige Anfrage.", "Invalid request.")) }
         try await setWatchLater(kind: .tv, tmdbID: input.path.tmdbID, on: body.watchLater)
         return .noContent(.init())
     }
@@ -48,7 +48,7 @@ extension APIHandler {
     ///   without a body, `TMDBError` when the movie is neither cached for this user nor loadable from TMDB, errors of
     ///   `WatchLaterService`.
     func setMovieWatchLater(_ input: Operations.setMovieWatchLater.Input) async throws -> Operations.setMovieWatchLater.Output {
-        guard case let .json(body) = input.body else { throw APIError.validation("Ungültige Anfrage.") }
+        guard case let .json(body) = input.body else { throw APIError.validation(loc("Ungültige Anfrage.", "Invalid request.")) }
         try await setWatchLater(kind: .movie, tmdbID: input.path.tmdbID, on: body.watchLater)
         return .noContent(.init())
     }
@@ -89,7 +89,7 @@ extension APIHandler {
     func setStreamingServices(_ input: Operations.setStreamingServices.Input) async throws -> Operations.setStreamingServices.Output {
         let user = try APIContext.requireUser()
         let request = try APIContext.request()
-        guard case let .json(body) = input.body else { throw APIError.validation("Ungültige Anfrage.") }
+        guard case let .json(body) = input.body else { throw APIError.validation(loc("Ungültige Anfrage.", "Invalid request.")) }
         let changedRegion = try await request.streamingSettings.save(user: user, region: body.region, providerIDs: body.providerIds)
         if changedRegion, let token = request.tmdbToken {
             let app = request.application, userID = try user.requireID(), region = user.region
