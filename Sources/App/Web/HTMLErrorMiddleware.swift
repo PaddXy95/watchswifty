@@ -79,6 +79,8 @@ struct HTMLErrorMiddleware: AsyncMiddleware {
                     return (status, base + " Läuft WatchSwifty hinter einem Reverse-Proxy? Dann PUBLIC_ORIGIN setzen (siehe docs/installation.md, „Reverse proxy“).")
                 }
                 return (status, base)
+            case 413 where path.hasPrefix("/import/standard"):
+                return (status, "Die Datei ist zu groß (Export höchstens 20 MB, CSV höchstens 5 MB).")
             case 413 where path.hasPrefix("/import"):
                 return (status, "Die Datei ist zu groß (höchstens 10 MB). Bitte die Datei NetflixViewingHistory.csv aus „Wiedergabeaktivität“ hochladen.")
             case 413: return (status, "Die Anfrage ist zu groß.")

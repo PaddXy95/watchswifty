@@ -48,7 +48,19 @@ struct ImportPage: HTML {
                 state.progress
                 p(.class("muted")) {
                     "Verlauf aus einem anderen Tracker? "
-                    a(.href("/import/standard")) { "Aus anderen Trackern importieren" }
+                    a(.href("/import/standard")) { "Aus Datei importieren" }
+                }
+            }
+            section {
+                h2 { "Deine Daten" }
+                p(.class("muted")) {
+                    "Lade Verlauf, Bewertungen, Kommentare und Listen als Datei herunter. "
+                    "In einem anderen WatchSwifty kannst du sie wieder einlesen."
+                }
+                p {
+                    a(.href("/export"), .class("button"), .custom(name: "download", value: "")) { "Daten exportieren" }
+                    " "
+                    a(.href("/import/standard")) { "Export einlesen" }
                 }
             }
             section {

@@ -5,10 +5,10 @@ import Vapor
 import WatchSwiftyAPI
 
 extension APIHandler {
-    /// Handles `POST /api/v1/imports/standard`: uploads a standard import file, which replaces the user's earlier
+    /// Handles `POST /api/v1/imports/standard`: uploads a CSV or a WatchSwifty export, which replaces the user's earlier
     /// entries (`ImportEntryService.upload`), and wakes the `ImportWorker`.
-    /// - Parameter input: The generated operation input (multipart form with the file; UTF-8 or Windows-1252, at most
-    ///   `StandardImportController.maxUploadBytes`).
+    /// - Parameter input: The generated operation input (multipart form with the file; a CSV of at most
+    ///   `ImportEntryService.maxCSVBytes` or an export of at most `ImportEntryService.maxExportBytes`).
     /// - Returns: `.ok` with the number of titles and skipped rows.
     /// - Throws: `APIError.unauthorized` / `APIError.tokenExpired` without a valid bearer token,
     ///   `APIError.payloadTooLarge` for a too large file, `APIError.validation` without a file, for an undecodable,
@@ -17,12 +17,12 @@ extension APIHandler {
         let user = try APIContext.requireUser()
         let request = try APIContext.request()
         guard case let .multipartForm(form) = input.body else { throw APIError.validation("Keine Datei hochgeladen.") }
-        let upload = try await uploadedFile(form, limit: StandardImportController.maxUploadBytes) { part in
+        let upload = try await uploadedFile(form, limit: ImportEntryService.maxExportBytes) { part in
             if case let .file(file) = part { return (file.payload.body, file.filename) }
             return nil
         }
         let summary = try await ImportEntryService(db: request.db)
-            .upload(userID: user.requireID(), text: try uploadedText(upload.data, allowLatin: true))
+            .upload(userID: user.requireID(), data: upload.data)
         await request.application.importWorker.kick()
         return .ok(.init(body: .json(.init(titles: summary.titles, skippedRows: summary.skippedRows))))
     }

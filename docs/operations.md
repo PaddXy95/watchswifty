@@ -59,6 +59,9 @@ For a quieter log set `LOG_LEVEL=notice` in `.env` (starts, notices, warnings an
 
 ## Backup and restore
 
+This backs up the whole server. A single user can download their own data as a file instead, see
+[WatchSwifty export](import.md#watchswifty-export); that file holds no accounts or settings and does not replace a backup.
+
 All data lives in one SQLite file in the volume (`/data/watchswifty.sqlite`). The secrets in it are encrypted (see
 [Encryption key](configuration.md#encryption-key)); history, ratings and comments are not, so keep backups protected.
 Without `TOKEN_KEY` the key lies in the volume as `/data/token.key`; back it up as well if needed, otherwise the

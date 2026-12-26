@@ -62,4 +62,39 @@ struct ImportRaceTests {
             #expect(watches == 4)
         }
     }
+
+    /// The upload's own request still writes (session) and reads (result page) while the worker records the first titles.
+    /// On a database file that must make the worker wait, not fail with „database is locked“.
+    @Test func recordingWaitsForOtherWriters() async throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent("watchswifty-race-\(UUID().uuidString).sqlite").path
+        defer { for suffix in ["", "-journal", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: path + suffix) } }
+        var config = AppConfig.testing
+        config.databasePath = path
+        try await withTestApp(config: config) { app in
+            let user = try await createUser(app, "ben")
+            let userID = try user.requireID()
+            for tmdbID in 1...80 { try await seedMovie(app, tmdbID: tmdbID, name: "Film \(tmdbID)") }
+            let drafts = (1...80).map { (tmdbID: Int) in
+                ImportDraft(kind: .movie, title: "Film \(tmdbID)", year: nil, tmdbHint: tmdbID, imdbID: nil,
+                            watches: [ImportWatch(season: nil, episode: nil, day: "2024-01-01", service: nil)], rating: nil, comment: nil,
+                            extras: ImportExtras())
+            }
+            let service = ImportEntryService(db: app.db)
+            try await service.replace(userID: userID, drafts: drafts)
+            let others = (1...4).map { number in
+                Task {
+                    while !Task.isCancelled {
+                        try await User.query(on: app.db).filter(\.$id == userID).set(\.$watchRegion, to: "D\(number)").update()
+                        _ = try await ImportEntry.query(on: app.db).all()
+                    }
+                }
+            }
+            _ = try await app.importWorker.processAll()
+            for task in others { task.cancel() }
+            for task in others { _ = await task.result }
+            let entries = try await service.entries(userID: userID)
+            #expect(entries.compactMap(\.error) == [])
+            #expect(entries.count { $0.entryStatus == .imported } == 80)
+        }
+    }
 }

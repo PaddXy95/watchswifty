@@ -41,6 +41,8 @@ final class ImportEntry: Model, @unchecked Sendable {
     @Field(key: "missing_episodes") var missingEpisodes: Int
     @Field(key: "added_watches") var addedWatches: Int
     @OptionalField(key: "error") var error: String?
+    /// JSON `ImportExtras`; set exactly for titles of a WatchSwifty export.
+    @OptionalField(key: "extras") var extras: String?
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
 
     /// Creates an empty model for Fluent.
@@ -62,6 +64,7 @@ final class ImportEntry: Model, @unchecked Sendable {
         self.watches = Self.encode(draft.watches) ?? "[]"
         self.rating = draft.rating
         self.comment = draft.comment
+        self.extras = draft.extras.flatMap(Self.encode)
         self.status = ImportEntryStatus.pending.rawValue
         self.missingEpisodes = 0
         self.addedWatches = 0
@@ -75,6 +78,11 @@ final class ImportEntry: Model, @unchecked Sendable {
     /// The decoded viewings (empty when undecodable).
     var watchList: [ImportWatch] {
         (try? JSONDecoder().decode([ImportWatch].self, from: Data(watches.utf8))) ?? []
+    }
+
+    /// The decoded extras of a WatchSwifty export; nil for a CSV entry.
+    var extrasValue: ImportExtras? {
+        extras.flatMap { try? JSONDecoder().decode(ImportExtras.self, from: Data($0.utf8)) }
     }
 
     /// The decoded review candidates (empty when none or undecodable).
@@ -129,12 +137,27 @@ struct CreateImportEntry: AsyncMigration {
     }
 }
 
+/// Adds what a WatchSwifty export brings beyond the CSV fields.
+struct AddImportEntryExtras: AsyncMigration {
+    /// Adds the `extras` column to `import_entries`.
+    func prepare(on database: any Database) async throws {
+        try await database.schema(ImportEntry.schema).field("extras", .string).update()
+    }
+
+    /// Removes the `extras` column from `import_entries`.
+    func revert(on database: any Database) async throws {
+        try await database.schema(ImportEntry.schema).deleteField("extras").update()
+    }
+}
+
 /// Result of a standard import upload.
 struct ImportUploadSummary: Sendable, Equatable {
     /// Titles (entries) created.
     let titles: Int
-    /// Lines skipped for an unknown type, a missing title or missing season/episode.
+    /// Lines (CSV) or entries (export) skipped for an unknown type, a missing title or missing season/episode.
     let skippedRows: Int
+    /// Whether the file was a WatchSwifty export (JSON).
+    var isExport = false
 }
 
 /// The user's standard import list: upload, retry, skip, lookup.
@@ -142,6 +165,10 @@ struct ImportEntryService {
     /// Titles one upload may hold; far above a real history, but it bounds what the page and the worker handle per
     /// user (like `ImportService.maxStoredRows` for Netflix).
     static let maxTitles = 20_000
+    /// Largest accepted CSV (5 MB).
+    static let maxCSVBytes = 5 * 1024 * 1024
+    /// Largest accepted WatchSwifty export (20 MB): an account may hold 200,000 Netflix rows, about 15 MB as JSON.
+    static let maxExportBytes = 20 * 1024 * 1024
 
     let db: any Database
     var maxTitles = ImportEntryService.maxTitles
@@ -151,6 +178,11 @@ struct ImportEntryService {
         "Kein Standard-Import erkannt – erwartet wird eine CSV mit einer Kopfzeile, die „type“ und „title“ enthält."
     /// Error for a file without any usable title.
     static let emptyMessage = "Die Datei enthält keine Titel."
+    /// Error for a JSON file that is no WatchSwifty export.
+    static let notAnExportMessage = "Die Datei ist kein WatchSwifty-Export."
+    /// Error for an export this server is too old for.
+    static let newerExportMessage =
+        "Der Export stammt aus einer neueren WatchSwifty-Version. Bitte aktualisiere zuerst diesen Server."
 
     /// Error for a file with more titles than allowed.
     /// - Parameter limit: The maximum number of titles.
@@ -174,7 +206,47 @@ struct ImportEntryService {
         }
     }
 
-    /// Parses an uploaded file and replaces the user's earlier entries; the counts are logged with the username.
+    /// Takes over an uploaded file, a WatchSwifty export (JSON) or a CSV, recognised by its content.
+    ///
+    /// - Parameters:
+    ///   - userID: The uploading user.
+    ///   - data: The file content.
+    /// - Returns: How many titles were taken over and how many lines or entries were skipped.
+    /// - Throws: `APIError.payloadTooLarge` above the limit of the format, `APIError.validation` for a file that cannot
+    ///   be used, or a database error.
+    func upload(userID: UUID, data: Data) async throws -> ImportUploadSummary {
+        guard isExportFile(data) else {
+            guard data.count <= Self.maxCSVBytes else { throw APIError.payloadTooLarge }
+            return try await upload(userID: userID, text: try uploadedText(data, allowLatin: true))
+        }
+        guard data.count <= Self.maxExportBytes else { throw APIError.payloadTooLarge }
+        let file: (drafts: [ImportDraft], skipped: Int)
+        do {
+            file = try parseExportFile(data)
+        } catch ExportFileError.newerVersion {
+            throw APIError.validation(Self.newerExportMessage)
+        } catch {
+            throw APIError.validation(Self.notAnExportMessage)
+        }
+        try await store(userID: userID, drafts: file.drafts)
+        let username = await User.logName(id: userID, on: db)
+        db.logger.info("Export-Import von \(username): \(file.drafts.count) Titel, \(countLabel(file.skipped, "Eintrag", "Einträge")) übersprungen")
+        return ImportUploadSummary(titles: file.drafts.count, skippedRows: file.skipped, isExport: true)
+    }
+
+    /// Replaces the user's entries after checking the number of titles.
+    ///
+    /// - Parameters:
+    ///   - userID: The owner.
+    ///   - drafts: The titles of the file.
+    /// - Throws: `APIError.validation` with `emptyMessage` or `tooManyTitlesMessage(limit:)`, or a database error.
+    private func store(userID: UUID, drafts: [ImportDraft]) async throws {
+        guard !drafts.isEmpty else { throw APIError.validation(Self.emptyMessage) }
+        guard drafts.count <= maxTitles else { throw APIError.validation(Self.tooManyTitlesMessage(limit: maxTitles)) }
+        try await replace(userID: userID, drafts: drafts)
+    }
+
+    /// Parses an uploaded CSV and replaces the user's earlier entries; the counts are logged with the username.
     ///
     /// - Parameters:
     ///   - userID: The uploading user.
@@ -190,9 +262,7 @@ struct ImportEntryService {
             throw APIError.validation(Self.noHeaderMessage)
         }
         let drafts = groupStandardImport(file.rows)
-        guard !drafts.isEmpty else { throw APIError.validation(Self.emptyMessage) }
-        guard drafts.count <= maxTitles else { throw APIError.validation(Self.tooManyTitlesMessage(limit: maxTitles)) }
-        try await replace(userID: userID, drafts: drafts)
+        try await store(userID: userID, drafts: drafts)
         let username = await User.logName(id: userID, on: db)
         db.logger.info("Standard-Import von \(username): \(drafts.count) Titel, \(countLabel(file.skippedRows, "Zeile", "Zeilen")) übersprungen")
         return ImportUploadSummary(titles: drafts.count, skippedRows: file.skippedRows)

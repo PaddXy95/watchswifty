@@ -9,6 +9,18 @@ All notable changes to WatchSwifty. Versions follow [SemVer](https://semver.org)
   is added, updated or deleted in the TMDB cache, imports with their counts, sent notifications and update checks.
   Before, the Docker image hid all of this and showed little more than the server start. Which titles a user watched
   is not logged. `LOG_LEVEL=notice` makes the log quiet again, see [Log](docs/operations.md#log).
+- **Data export and import:** **Konto → Import → Daten exportieren** (export data) downloads your viewings, ratings,
+  comments and lists as a JSON file; another WatchSwifty reads it back, including repeated and undated viewings, season
+  comments, followed and hidden series and **Später ansehen** (watch later). In the App API: `GET /v1/export`, and
+  `POST /v1/imports/standard` accepts the file. See [WatchSwifty export](docs/import.md#watchswifty-export).
+
+### Changed
+- The page **Aus anderen Trackern importieren** (import from other trackers) is now called **Aus Datei importieren**
+  (import from a file) and takes both the CSV and the export. The CSV import works as before.
+
+### Fixed
+- **Large imports from other trackers:** the first title could stay unfinished with „database is locked“ until „Erneut
+  versuchen“ (try again).
 
 ## [0.8.1] – 2026-12-22
 

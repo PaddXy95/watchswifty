@@ -7,7 +7,7 @@ struct BodyLimitMiddleware: ServerMiddleware {
     /// Limit in bytes for every operation not listed in `limits` (1 MB).
     static let defaultLimit = 1024 * 1024
     /// Larger limits in bytes per operation ID (the Netflix and the standard import upload).
-    static let limits = ["uploadNetflix": 11 * 1024 * 1024, "uploadStandardImport": 6 * 1024 * 1024]
+    static let limits = ["uploadNetflix": 11 * 1024 * 1024, "uploadStandardImport": 21 * 1024 * 1024]
 
     /// Rejects a body whose announced length exceeds the operation's limit and wraps the rest in `LimitedBytes`.
     /// - Parameters:

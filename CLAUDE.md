@@ -77,9 +77,12 @@ docker build -t watchswifty .
   paths start with `/v1/`); `/api` itself is the API docs page. Handlers must only call the services shared with the
   web UI, so new behavior goes into the service and both front doors get it. Errors are `{"code", "message"}` via
   `APIError`/`APIErrorMiddleware`.
+- `Export`: a user's own data as versioned JSON (`ExportFile`, stable format, spec `2026-12-25-data-export-design.md`),
+  read back through the standard import (`ImportEntry.extras`). **A new per-user table with tracking data must be added
+  to `DataExportService` and `StandardImporter`.**
 - Feature folders: `Auth` (incl. `Auth/OIDC`: OIDC login, see below), `Account`, `Admin`, `Catalog` (local cache
   of TMDB titles/episodes), `Tracking` (watches, ratings, comments, continue watching, history, library, stats,
-  search), `Import` (Netflix CSV, film list, `MatchingWorker`), `Availability` („Später ansehen“ list, streaming services, TMDB
+  search), `Import` (Netflix CSV, standard CSV and export files, `MatchingWorker`), `Export`, `Availability` („Später ansehen“ list, streaming services, TMDB
   watch providers, availability notices), `Mail`, `Notify` (daily run schedule, new-episode
   notices, KNot webhook, per-user channel), `TMDB`, `Web`, `API`, `Config` (`AppConfig`, `CalendarDay`, storage
   accessors).

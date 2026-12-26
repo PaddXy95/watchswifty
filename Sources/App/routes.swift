@@ -23,6 +23,7 @@ func routes(_ app: Application) throws {
     StatsController().register(on: protected)
     ImportController().register(on: protected)
     StandardImportController().register(on: protected)
+    DataExportController().register(on: protected)
     AdminUsersController().register(on: protected)
     SystemController().register(on: protected)
     AccountController().register(on: protected)
