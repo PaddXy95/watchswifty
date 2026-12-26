@@ -536,26 +536,3 @@ func formatDelta(_ current: Int, _ previous: Int) -> String? {
     if percent == 0 { return "±0 %" }
     return percent > 0 ? "+\(percent) %" : "−\(-percent) %"
 }
-
-/// `45 Min.`, `3 Std. 20 Min.` (under 10 h), `1.240 Std.`
-/// - Parameter minutes: The duration in minutes.
-/// - Returns: The German duration text.
-func formatDuration(minutes: Int) -> String {
-    if minutes < 60 { return "\(minutes) Min." }
-    let hours = minutes / 60, rest = minutes % 60
-    if hours < 10 { return rest == 0 ? "\(hours) Std." : "\(hours) Std. \(rest) Min." }
-    return "\(groupedThousands(hours)) Std."
-}
-
-/// German digit grouping without depending on the server locale: 1240 → `1.240`.
-/// - Parameter value: The number to format.
-/// - Returns: The digits with `.` between thousands.
-func groupedThousands(_ value: Int) -> String {
-    let digits = Array(String(value))
-    var result = ""
-    for (index, digit) in digits.enumerated() {
-        if index > 0, (digits.count - index) % 3 == 0 { result.append(".") }
-        result.append(digit)
-    }
-    return result
-}

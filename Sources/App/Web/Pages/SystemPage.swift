@@ -20,17 +20,6 @@ struct UpdateState {
     }
 }
 
-/// `07.11.2026, 14:32` in the server's time zone.
-/// - Parameter date: The point in time.
-/// - Returns: Date and time in German format.
-func formatDateTime(_ date: Date) -> String {
-    let formatter = DateFormatter()
-    formatter.locale = Locale(identifier: "de_DE")
-    formatter.timeZone = .current
-    formatter.dateFormat = "dd.MM.yyyy, HH:mm"
-    return formatter.string(from: date)
-}
-
 /// The foldable blocks of the System page; the block of the last action (or `?open=`) is shown open.
 enum SystemBlock: String, Sendable {
     case updates, mail, notifications, oidc

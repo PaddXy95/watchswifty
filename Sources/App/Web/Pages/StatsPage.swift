@@ -7,10 +7,6 @@ struct StatsPage: HTML {
     /// All figures for the selected period and the year/month table.
     let stats: Stats
 
-    /// German month names, index 0 is January.
-    static let monthNames = ["Januar", "Februar", "März", "April", "Mai", "Juni",
-                             "Juli", "August", "September", "Oktober", "November", "Dezember"]
-
     /// The period's time in whole days („≈ 3 Tage“, about 3 days); nil below one day.
     private var days: String? {
         guard stats.period.minutes >= 1440 else { return nil }
@@ -197,7 +193,7 @@ struct StatsPage: HTML {
                             let maxMonth = year.months.map(\.stats.minutes).max() ?? 0
                             for month in year.months {
                                 div(.class("stats-row")) {
-                                    PeriodCells(caption: Self.monthNames[month.month - 1], stats: month.stats, maxMinutes: maxMonth)
+                                    PeriodCells(caption: monthNames[month.month - 1], stats: month.stats, maxMinutes: maxMonth)
                                 }
                             }
                         }

@@ -30,17 +30,7 @@ struct AvailabilityView: Sendable {
 /// - Parameter region: Country code.
 /// - Returns: The German country name, or `region` itself if it is unknown.
 func countryName(_ region: String) -> String {
-    Locale(identifier: "de_DE").localizedString(forRegionCode: region) ?? region
-}
-
-/// „Stand“ date of availability data, `dd.MM.yyyy`.
-/// - Parameter date: Time of the fetch.
-/// - Returns: The day as `dd.MM.yyyy`.
-func availabilityDate(_ date: Date) -> String {
-    let formatter = DateFormatter()
-    formatter.locale = Locale(identifier: "de_DE")
-    formatter.dateFormat = "dd.MM.yyyy"
-    return formatter.string(from: date)
+    AppLanguage.current.locale.localizedString(forRegionCode: region) ?? region
 }
 
 /// Link to JustWatch for the user's country (attribution required by TMDB for watch provider data).
@@ -117,7 +107,7 @@ struct AvailabilityBlock: HTML, Sendable {
             p(.class("attribution")) {
                 "Verfügbarkeit: "
                 JustWatchLink(region: view.region)
-                " · Stand \(availabilityDate(snapshot.fetchedAt))"
+                " · Stand \(formatDate(snapshot.fetchedAt))"
             }
         } else if view.loading {
             p(.class("muted")) { "Verfügbarkeit wird geladen …" }

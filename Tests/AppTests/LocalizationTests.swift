@@ -18,6 +18,13 @@ func withEnglishUser(isAdmin: Bool = false, tmdb: FakeTMDBClient = FakeTMDBClien
 
 @Suite("Localization")
 struct LocalizationTests {
+    /// German text that is right on every server, with the reason. Everything else goes through `loc`.
+    static let allowedLiterals: [String: Set<String>] = [
+        // Chosen by language as whole lists.
+        "Config/LocalFormats.swift": ["Januar", "Februar", "März", "Mai", "Juni", "Juli", "Oktober", "Dezember",
+                                      "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"],
+    ]
+
     /// Files whose texts are not translated yet.
     static let pendingFiles: Set<String> = [
         "API/APIAuthorizeController.swift",
@@ -200,7 +207,7 @@ struct LocalizationTests {
     @Test func sourcesHaveNoGermanOutsideLoc() throws {
         var finished: Set<String> = []
         for (path, source) in try appSources() {
-            let found = germanLiterals(in: source)
+            let found = germanLiterals(in: source).filter { !(Self.allowedLiterals[path] ?? []).contains($0) }
             if Self.pendingFiles.contains(path) {
                 if found.isEmpty { finished.insert(path) }
             } else {

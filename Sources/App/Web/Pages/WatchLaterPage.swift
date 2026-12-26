@@ -50,7 +50,7 @@ struct WatchLaterListPage: HTML {
                 p(.class("muted attribution")) {
                     "Verfügbarkeit in \(countryName(page.region)): "
                     JustWatchLink(region: page.region)
-                    if let oldest = page.oldestFetch { " · Stand \(availabilityDate(oldest))" }
+                    if let oldest = page.oldestFetch { " · Stand \(formatDate(oldest))" }
                     " · Titel verschwinden von der Liste, sobald du sie zu schauen beginnst."
                 }
             }
@@ -102,7 +102,7 @@ struct WatchLaterCard: HTML {
                 span(.class("badge")) { item.title.titleKind == .tv ? "Serie" : "Film" }
                 if let newSince = item.newSince {
                     " "
-                    span(.class("new-since")) { "neu seit \(Self.dayMonth(newSince))" }
+                    span(.class("new-since")) { "neu seit \(dayMonth(newSince))" }
                 }
                 if mine {
                     div(.class("providers")) {
@@ -115,15 +115,5 @@ struct WatchLaterCard: HTML {
             button(.class("link-button"), .hx.post("/watch-later/\(item.title.kind)/\(item.title.tmdbID)/remove"),
                    .hx.target("closest .card"), .hx.swap(.outerHTML)) { "Entfernen" }
         }
-    }
-
-    /// Formats a date as `dd.MM.` (German, e.g. „07.11.“).
-    /// - Parameter date: The date to format.
-    /// - Returns: Day and month.
-    private static func dayMonth(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "de_DE")
-        formatter.dateFormat = "dd.MM."
-        return formatter.string(from: date)
     }
 }

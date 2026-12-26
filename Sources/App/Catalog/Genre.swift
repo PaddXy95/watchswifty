@@ -60,14 +60,11 @@ enum Genre: String, CaseIterable, Sendable {
         return result
     }
 
-    /// Locale used to sort genre labels (German collation for umlauts).
-    private static let collation = Locale(identifier: "de_DE")
-
-    /// Sorts genres by their German label.
+    /// Sorts genres by their label.
     /// - Parameter genres: The genres to sort.
     /// - Returns: The genres in label order.
     static func sortedByLabel(_ genres: some Sequence<Genre>) -> [Genre] {
-        genres.sorted { $0.label.compare($1.label, locale: collation) == .orderedAscending }
+        genres.sorted { inNameOrder($0.label, $1.label) == .orderedAscending }
     }
 }
 

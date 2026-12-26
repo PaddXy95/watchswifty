@@ -91,7 +91,7 @@ extension NetflixCSVError {
         case .notNetflixHistory: ImportController.notNetflixMessage
         case let .invalidDate(line, value): "Zeile \(line): ungültiges Datum „\(value)“."
         case let .tooManyRows(limit):
-            "Pro Konto werden höchstens \(limit.formatted(.number.locale(Locale(identifier: "de_DE")))) Netflix-Zeilen gespeichert – dieser Import würde die Grenze überschreiten."
+            "Pro Konto werden höchstens \(groupedThousands(limit)) Netflix-Zeilen gespeichert – dieser Import würde die Grenze überschreiten."
         }
     }
 }

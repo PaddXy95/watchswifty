@@ -49,7 +49,7 @@ struct LibraryService {
         case "rating":
             items.sort { ($0.rating ?? 0, $1.title.name) > ($1.rating ?? 0, $0.title.name) }
         case "name":
-            items.sort { $0.title.name.localizedCaseInsensitiveCompare($1.title.name) == .orderedAscending }
+            items.sort { inNameOrder($0.title.name, $1.title.name) == .orderedAscending }
         default:
             items.sort { (recency[$0.title.id!] ?? ("", .distantPast)) > (recency[$1.title.id!] ?? ("", .distantPast)) }
         }

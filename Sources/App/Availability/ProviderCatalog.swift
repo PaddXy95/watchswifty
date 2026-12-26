@@ -22,12 +22,12 @@ final class ProviderCatalog: Sendable {
     /// - Parameters:
     ///   - tmdb: The TMDB client used when the cache is empty or older than a day.
     ///   - now: The reference time for the cache age.
-    /// - Returns: TMDB's watch provider countries, sorted by name with German collation.
+    /// - Returns: TMDB's watch provider countries, sorted by name in the server's language.
     /// - Throws: `TMDBError` from the fetch.
     func regions(tmdb: any TMDBClient, now: Date = .now) async throws -> [TMDBRegion] {
         if let cached = state.withLockedValue({ $0.regions }), now.timeIntervalSince(cached.at) < Self.maxAge { return cached.value }
         let regions = try await tmdb.providerRegions()
-            .sorted { $0.name.compare($1.name, locale: Locale(identifier: "de_DE")) == .orderedAscending }
+            .sorted { inNameOrder($0.name, $1.name) == .orderedAscending }
         state.withLockedValue { $0.regions = Entry(value: regions, at: now) }
         return regions
     }

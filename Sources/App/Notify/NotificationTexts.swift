@@ -67,7 +67,7 @@ enum NotificationTexts {
             available.isEmpty ? nil : "\(available.count) Titel jetzt verfügbar",
         ].compactMap { $0 }
         let series = Dictionary(grouping: items, by: \.seriesTMDBID).values.sorted { a, b in
-            let order = a[0].seriesName.localizedCaseInsensitiveCompare(b[0].seriesName)
+            let order = inNameOrder(a[0].seriesName, b[0].seriesName)
             return order == .orderedSame ? a[0].seriesTMDBID < b[0].seriesTMDBID : order == .orderedAscending
         }
         let blocks = series.map { episodes -> String in
@@ -131,18 +131,6 @@ enum NotificationTexts {
         case .announced:
             return "\(head) – " + (item.airDate.map(weekdayDate) ?? "Termin noch offen")
         }
-    }
-
-    /// `Di., 10.11.2026`
-    /// - Parameter iso: A `YYYY-MM-DD` date.
-    /// - Returns: The German date with weekday, or `iso` unchanged when it is invalid.
-    private static func weekdayDate(_ iso: String) -> String {
-        guard let date = CalendarDay.date(iso) else { return iso }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "de_DE")
-        formatter.timeZone = TimeZone(identifier: "UTC")
-        formatter.dateFormat = "EE, dd.MM.yyyy"
-        return formatter.string(from: date)
     }
 
     /// Control characters and line breaks become spaces.

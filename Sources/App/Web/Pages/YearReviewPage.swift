@@ -7,10 +7,6 @@ struct YearReviewPage: HTML {
     let navContext: NavContext
     let review: YearReview
 
-    /// German weekday names, Monday first.
-    static let weekdayNames = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
-    static let weekdayShort = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
-
     private var year: Int { review.year }
     /// The last month of the year so far: the current month in the running year, else December.
     private var lastMonth: Int { review.asOf.flatMap { Int($0.dropFirst(5).prefix(2)) } ?? 12 }
@@ -79,7 +75,7 @@ struct YearReviewPage: HTML {
                          delta: review.previous.flatMap { formatDelta(period.movies, $0.movies) }.map { $0 + compare })
             }
             if let asOf = review.asOf {
-                p(.class("muted review-small")) { "Stand \(Self.longDate(asOf)) – das Jahr läuft noch." }
+                p(.class("muted review-small")) { "Stand \(longDate(asOf)) – das Jahr läuft noch." }
             }
             if period.unknownRuntime > 0 {
                 p(.class("muted review-small")) {
@@ -157,11 +153,11 @@ struct YearReviewPage: HTML {
             let quietest = finished.min { months[$0] < months[$1] }.flatMap { $0 == best ? nil : $0 }
             ReviewCard(wide: true) {
                 p(.class("review-kicker")) { "Dein Jahr in Monaten" }
-                h2 { "Im \(StatsPage.monthNames[best]) hast du am meisten geschaut" }
+                h2 { "Im \(monthNames[best]) hast du am meisten geschaut" }
                 p(.class("review-lead")) {
                     formatDuration(minutes: months[best])
                     if let quietest {
-                        " – am ruhigsten war der \(StatsPage.monthNames[quietest])"
+                        " – am ruhigsten war der \(monthNames[quietest])"
                         months[quietest] > 0 ? " mit \(formatDuration(minutes: months[quietest]))" : ", da lief nichts."
                     }
                 }
@@ -180,7 +176,7 @@ struct YearReviewPage: HTML {
                 div(.class("review-hero")) {
                     a(.href(Self.href(day.main))) { Poster(path: day.main.posterPath, alt: day.main.name, displayWidth: 144) }
                     div {
-                        h2 { Self.longDate(day.date, weekday: true) }
+                        h2 { longDate(day.date, weekday: true) }
                         ReviewFigure(value: formatDuration(minutes: day.minutes), caption: "")
                         ReviewFigure(value: "", caption: [day.episodes > 0 ? countLabel(day.episodes, "Folge", "Folgen") : nil,
                                                           day.movies > 0 ? countLabel(day.movies, "Film", "Filme") : nil]
@@ -188,7 +184,7 @@ struct YearReviewPage: HTML {
                         p(.class("muted")) {
                             "\(day.mainCount)× "
                             em { day.main.name }
-                            if !day.others.isEmpty { ", dazu \(Self.list(day.others))" }
+                            if !day.others.isEmpty { ", dazu \(nameList(day.others))" }
                             "."
                         }
                     }
@@ -206,7 +202,7 @@ struct YearReviewPage: HTML {
                         div {
                             h2 { "\(streak.days) Tage am Stück" }
                             p(.class("muted")) {
-                                "\(Self.longDate(streak.from)) bis \(Self.longDate(streak.to)) – jeden Tag mindestens eine Sichtung."
+                                "\(longDate(streak.from)) bis \(longDate(streak.to)) – jeden Tag mindestens eine Sichtung."
                             }
                         }
                     }
@@ -240,12 +236,12 @@ struct YearReviewPage: HTML {
             let least = weekdays.indices.min { weekdays[$0] < weekdays[$1] } ?? best
             ReviewCard {
                 p(.class("review-kicker")) { "Dein Lieblingstag" }
-                h2 { "\(Self.weekdayNames[best]) ist dein Fernsehtag" }
+                h2 { "\(weekdayNames[best]) ist dein Fernsehtag" }
                 p(.class("review-lead")) {
-                    "\(formatDuration(minutes: weekdays[best])) an \(Self.weekdayNames[best])en, am wenigsten an \(Self.weekdayNames[least])en."
+                    "\(formatDuration(minutes: weekdays[best])) an \(weekdayNames[best])en, am wenigsten an \(weekdayNames[least])en."
                 }
                 ReviewColumns(columns: weekdays.enumerated().map { index, minutes in
-                    ReviewColumn(label: Self.weekdayShort[index], minutes: minutes, highlighted: index == best, open: false)
+                    ReviewColumn(label: weekdayShort[index], minutes: minutes, highlighted: index == best, open: false)
                 }, label: "Zeit pro Wochentag", seven: true)
             }
         }
@@ -321,7 +317,7 @@ struct YearReviewPage: HTML {
                 div(.class("review-split")) {
                     if let ratings = review.ratings {
                         div {
-                            h2 { "Ø ★ \(Self.decimal(ratings.average))" }
+                            h2 { "Ø ★ \(formatDecimal(ratings.average))" }
                             p(.class("muted")) {
                                 "aus \(countLabel(ratings.count, "Bewertung", "Bewertungen")). "
                                 ratings.best.count == 1 ? "Die beste Bewertung (★ \(ratings.bestRating)) bekam:"
@@ -361,9 +357,9 @@ struct YearReviewPage: HTML {
 
     @HTMLBuilder private var summaryCard: some HTML {
         let months = Array(review.months.prefix(lastMonth))
-        let bestMonth = months.indices.max { months[$0] < months[$1] }.flatMap { months[$0] > 0 ? StatsPage.monthNames[$0] : nil }
+        let bestMonth = months.indices.max { months[$0] < months[$1] }.flatMap { months[$0] > 0 ? monthNames[$0] : nil }
         let bestDay = review.weekdays.indices.max { review.weekdays[$0] < review.weekdays[$1] }
-            .flatMap { review.weekdays[$0] > 0 ? Self.weekdayNames[$0] : nil }
+            .flatMap { review.weekdays[$0] > 0 ? weekdayNames[$0] : nil }
         let serviceTotal = review.services.reduce(0) { $0 + $1.minutes }
         ReviewCard(glow: true) {
             div(.class("review-summary")) {
@@ -424,31 +420,10 @@ struct YearReviewPage: HTML {
         title.kind == .movie ? "/movie/\(title.tmdbID)" : "/tv/\(title.tmdbID)"
     }
 
-    /// „7. November“, or „Mittwoch, 18. März“ with the weekday.
-    /// - Parameters:
-    ///   - iso: The day (`YYYY-MM-DD`).
-    ///   - weekday: Whether to put the weekday in front.
-    /// - Returns: The German date, or `iso` when it is malformed.
-    static func longDate(_ iso: String, weekday: Bool = false) -> String {
-        guard let day = Int(iso.suffix(2)), let month = Int(iso.dropFirst(5).prefix(2)), (1...12).contains(month) else { return iso }
-        let date = "\(day). \(StatsPage.monthNames[month - 1])"
-        guard weekday, let index = CalendarDay.weekday(iso) else { return date }
-        return "\(weekdayNames[index]), \(date)"
-    }
-
     /// „einem Tag“, „3 Tagen“.
     /// - Parameter days: The number of days.
     /// - Returns: The dative phrase.
     static func dayCount(_ days: Int) -> String { days == 1 ? "einem Tag" : "\(days) Tagen" }
-
-    /// „A“, „A und B“, „A, B und C“; more than three become „A, B, C und 2 weitere“.
-    /// - Parameter names: The names.
-    /// - Returns: The German enumeration.
-    static func list(_ names: [String]) -> String {
-        let shown = names.count > 3 ? Array(names.prefix(3)) + ["\(names.count - 3) weitere"] : names
-        guard shown.count > 1 else { return shown.first ?? "" }
-        return shown.dropLast().joined(separator: ", ") + " und " + shown.last!
-    }
 
     /// Rounded share in percent.
     /// - Parameters:
@@ -457,13 +432,6 @@ struct YearReviewPage: HTML {
     /// - Returns: The percentage.
     static func percent(_ value: Int, of total: Int) -> Int {
         total > 0 ? Int((Double(value) / Double(total) * 100).rounded()) : 0
-    }
-
-    /// One decimal with a German comma: 5.8 → „5,8“.
-    /// - Parameter value: The number.
-    /// - Returns: The text.
-    static func decimal(_ value: Double) -> String {
-        String(format: "%.1f", value).replacingOccurrences(of: ".", with: ",")
     }
 }
 

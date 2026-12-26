@@ -188,7 +188,7 @@ struct ImportEntryService {
     /// - Parameter limit: The maximum number of titles.
     /// - Returns: The German message.
     static func tooManyTitlesMessage(limit: Int) -> String {
-        "Die Datei enthält mehr als \(limit.formatted(.number.locale(Locale(identifier: "de_DE")))) Titel – bitte in mehrere Dateien aufteilen."
+        "Die Datei enthält mehr als \(groupedThousands(limit)) Titel – bitte in mehrere Dateien aufteilen."
     }
 
     /// A new upload replaces the user's earlier entries (watches already recorded stay).
