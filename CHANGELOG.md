@@ -4,6 +4,8 @@ All notable changes to WatchSwifty. Versions follow [SemVer](https://semver.org)
 
 ## [Unreleased]
 
+## [0.9.0] – 2026-12-26
+
 ### Added
 - **English:** the whole app is now available in English: pages, mails, notifications, the messages of the App API, the
   log and the command line. The language applies to the whole server and follows `TMDB_LANGUAGE`: set `en-US` in `.env`
