@@ -5,22 +5,35 @@ All notable changes to WatchSwifty. Versions follow [SemVer](https://semver.org)
 ## [Unreleased]
 
 ### Added
+- **English:** the whole app is now available in English: pages, mails, notifications, the messages of the App API, the
+  log and the command line. The language applies to the whole server and follows `TMDB_LANGUAGE`: set `en-US` in `.env`
+  and restart; the default stays German (`de-DE`). See [Language](docs/configuration.md#language).
+- **Netflix import in English:** season and episode names such as “Chapter 2”, “Book 1”, “Miniseries”, “Episode 4” and
+  “Part 1 & 2” are recognised, on German servers too.
+- **Reload after a language change:** titles in the old language are loaded again, up to 200 a day in the daily run, when
+  you open them, or all at once with **Reload all data from TMDB** (Alle Daten von TMDB neu laden). The page
+  **Account** (Konto) shows how many are left. See [Changing the language](docs/tmdb.md#changing-the-language).
 - **Automatic actions in the server log:** `docker compose logs` now shows the daily run, every series and movie that
   is added, updated or deleted in the TMDB cache, imports with their counts, sent notifications and update checks.
   Before, the Docker image hid all of this and showed little more than the server start. Which titles a user watched
   is not logged. `LOG_LEVEL=notice` makes the log quiet again, see [Log](docs/operations.md#log).
-- **Data export and import:** **Konto → Import → Daten exportieren** (export data) downloads your viewings, ratings,
+- **Data export and import:** **Account → Import → Export data** (Daten exportieren) downloads your viewings, ratings,
   comments and lists as a JSON file; another WatchSwifty reads it back, including repeated and undated viewings, season
-  comments, followed and hidden series and **Später ansehen** (watch later). In the App API: `GET /v1/export`, and
+  comments, followed and hidden series and **Watch later** (Später ansehen). In the App API: `GET /v1/export`, and
   `POST /v1/imports/standard` accepts the file. See [WatchSwifty export](docs/import.md#watchswifty-export).
 
 ### Changed
-- The page **Aus anderen Trackern importieren** (import from other trackers) is now called **Aus Datei importieren**
-  (import from a file) and takes both the CSV and the export. The CSV import works as before.
+- **`TMDB_LANGUAGE` now also sets the language of the app.** If yours is not German (`de…`), the app switches to English
+  with this update and loads its titles once more, step by step. To keep the German app, set `TMDB_LANGUAGE=de-DE`; the
+  titles are then German as well.
+- New accounts start with the country in `TMDB_LANGUAGE` for streaming services (`de-AT` → Austria, `en-US` → US)
+  instead of always Germany. Existing accounts keep theirs.
+- The page **Aus anderen Trackern importieren** (import from other trackers) is now called **Import from file** (Aus
+  Datei importieren) and takes both the CSV and the export. The CSV import works as before.
 
 ### Fixed
-- **Large imports from other trackers:** the first title could stay unfinished with „database is locked“ until „Erneut
-  versuchen“ (try again).
+- **Large imports from other trackers:** the first title could stay unfinished with “database is locked” until “Try again”
+  (Erneut versuchen).
 
 ## [0.8.1] – 2026-12-22
 

@@ -17,7 +17,7 @@ and no operator who collects data.
     address stays until you tap „Anderen Server wählen“ (choose another server).
   - **Deleting the app** removes settings and cache. The token stays in the keychain until the app is installed again
     (it is then deleted on the first start); on the server it expires after 90 days and can be signed out at any time
-    under **Konto → Geräte** (account → devices).
+    under **Account → Devices** (Konto → Geräte).
 - **Sign-in:** It runs in your server's browser window. The app does not see your password.
 
 ## What the app does not do

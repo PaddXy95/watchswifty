@@ -1,21 +1,22 @@
 # Mail
 
-Optional. With mail set up, the admin invites people by mail (they choose their password themselves, the link is
-valid for 7 days), everyone can reset their password with „Passwort vergessen?“ (forgot password), and users with an
+Optional. With mail set up, the admin invites people by mail (they choose their password themselves, the link is valid
+for 7 days), everyone can reset their password with “Forgot password?” (Passwort vergessen?), and users with an
 address get a mail when an app connects to their account (unless they chose the webhook, see
 [Notifications](notifications.md)). Users can also get [notifications](notifications.md) about new episodes by mail.
 Without mail everything else works as before.
 
 ## Setting up
 
-As an admin, under **Admin → System → E-Mail** enter the SMTP server's details, save and click „Testmail senden“ (send test
-mail). Everything is stored encrypted (key `TOKEN_KEY`, like the TMDB tokens); the password is never shown again. When
-server, port, encryption or user change, the password must be entered again. No environment variables are needed.
+As an admin, under **Admin → System → E-mail** (E-Mail) enter the SMTP server's details, save and click “Send test
+mail” (Testmail senden). Everything is stored encrypted (key `TOKEN_KEY`, like the TMDB tokens); the password is never
+shown again. When server, port, encryption or user change, the password must be entered again. No environment
+variables are needed.
 
 The **address of WatchSwifty** is the address browsers use to reach the app (behind a reverse proxy its https
 address, for example `https://watch.example.lan`). Links in mails are built only from it.
 
-Every user enters their own address under **Konto** (account), see [Accounts](accounts.md).
+Every user enters their own address under **Account** (Konto), see [Accounts](accounts.md).
 
 ## With SwiftyRelay
 
