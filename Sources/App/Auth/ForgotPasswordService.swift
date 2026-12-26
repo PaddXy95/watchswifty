@@ -36,9 +36,10 @@ struct ForgotPasswordService {
             guard let token = issued else { return }
             try await mail.send(MailTexts.reset(to: address, username: user.username, link: settings.link(token: token)), now: now)
         } catch let error as MailError {
-            logger.warning("Passwort-Mail für \(username) fehlgeschlagen: \(error.message)")
+            logger.warning(.loc("Passwort-Mail für \(username) fehlgeschlagen: \(error.message)", "Password mail for \(username) failed: \(error.message)"))
         } catch {
-            logger.warning("Passwort-Mail für \(username) fehlgeschlagen: \(String(describing: type(of: error)))")
+            logger.warning(.loc("Passwort-Mail für \(username) fehlgeschlagen: \(String(describing: type(of: error)))",
+                               "Password mail for \(username) failed: \(String(describing: type(of: error)))"))
         }
     }
 }

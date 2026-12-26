@@ -142,7 +142,7 @@ actor LibraryRefreshWorker {
                 states[userID]?.error = TMDBError.unauthorized.description
                 break
             } catch {
-                logger.warning("TMDB-Neuladen für \(title.name) fehlgeschlagen: \(error)")
+                logger.warning(.loc("TMDB-Neuladen für \(title.name) fehlgeschlagen: \(error)", "Reloading \(title.name) from TMDB failed: \(error)"))
                 states[userID]?.done += 1
                 states[userID]?.failed += 1
             }
@@ -151,7 +151,8 @@ actor LibraryRefreshWorker {
         states[userID]?.finishedAt = .now
         tasks[userID] = nil
         if let state = states[userID] {
-            logger.info("Alle Daten neu laden für \(username): \(state.done) von \(state.total) Titeln, \(state.failed) fehlgeschlagen\(state.done < state.total ? ", abgebrochen" : "")")
+            logger.info(.loc("Alle Daten neu laden für \(username): \(state.done) von \(state.total) Titeln, \(state.failed) fehlgeschlagen\(state.done < state.total ? ", abgebrochen" : "")",
+                            "Reload all data for \(username): \(state.done) of \(countLabel(state.total, "title", "titles")), \(state.failed) failed\(state.done < state.total ? ", canceled" : "")"))
         }
         if requeued > 0 { await matching.kick() }
     }

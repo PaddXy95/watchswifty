@@ -68,7 +68,7 @@ struct AccountController {
                                                                         logger: app.logger)
             }
         }
-        return try await page(req, open: .streaming, notice: "Streamingdienste gespeichert.")
+        return try await page(req, open: .streaming, notice: loc("Streamingdienste gespeichert.", "Streaming services saved."))
     }
 
     /// `GET /account/streaming/providers?region=XX`: the checkboxes for another country (htmx, when the country
@@ -104,7 +104,8 @@ struct AccountController {
             }
             state.providers = try await catalog.providers(region: settings.region, tmdb: req.tmdb)
         } catch let error as TMDBError {
-            state.loadError = "Die Streamingdienste konnten nicht von TMDB geladen werden: \(error)"
+            state.loadError = loc("Die Streamingdienste konnten nicht von TMDB geladen werden: \(error)",
+                                  "The streaming services could not be loaded from TMDB: \(error)")
         }
         return state
     }
@@ -127,7 +128,7 @@ struct AccountController {
         } catch let error as APIError {
             return try await page(req, open: .notifications, status: error.status, error: error.message)
         }
-        return try await page(req, open: .notifications, notice: "Benachrichtigungen gespeichert.")
+        return try await page(req, open: .notifications, notice: loc("Benachrichtigungen gespeichert.", "Notifications saved."))
     }
 
     /// `POST /account/notifications/webhook-key`: stores (or with an empty value removes) the KNot webhook key.
@@ -142,7 +143,7 @@ struct AccountController {
             return try await page(req, open: .notifications, status: error.status, error: error.message)
         }
         let removed = input.key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        return try await page(req, open: .notifications, notice: removed ? "Webhook-Schlüssel entfernt." : "Webhook-Schlüssel gespeichert.")
+        return try await page(req, open: .notifications, notice: removed ? loc("Webhook-Schlüssel entfernt.", "Webhook key removed.") : loc("Webhook-Schlüssel gespeichert.", "Webhook key saved."))
     }
 
     /// `POST /account/notifications/webhook-key/remove`: removes the KNot webhook key.
@@ -155,7 +156,7 @@ struct AccountController {
         } catch let error as APIError {
             return try await page(req, open: .notifications, status: error.status, error: error.message)
         }
-        return try await page(req, open: .notifications, notice: "Webhook-Schlüssel entfernt.")
+        return try await page(req, open: .notifications, notice: loc("Webhook-Schlüssel entfernt.", "Webhook key removed."))
     }
 
     /// `POST /account/notifications/test`: sends a test notification over the user's channel.
@@ -169,7 +170,7 @@ struct AccountController {
         } catch let error as NotifyError {
             return try await page(req, open: .notifications, status: error == .notConfigured ? .unprocessableEntity : .serviceUnavailable, error: error.message)
         }
-        return try await page(req, open: .notifications, notice: "Testnachricht gesendet.")
+        return try await page(req, open: .notifications, notice: loc("Testnachricht gesendet.", "Test message sent."))
     }
 
     /// `POST /account/oidc/reauth` („Über … bestätigen“): SSO accounts confirm through the provider before they get a
@@ -231,11 +232,12 @@ struct AccountController {
     func createDeviceToken(req: Request) async throws -> HTMLResponse {
         if try tokenNeedsReauth(req) {
             let ssoName = req.application.loginSettings.current.oidc?.displayName ?? "SSO"
-            return try await page(req, open: .devices, status: .forbidden, error: "Bitte zuerst über \(ssoName) bestätigen – danach das Token erstellen.")
+            return try await page(req, open: .devices, status: .forbidden, error: loc("Bitte zuerst über \(ssoName) bestätigen – danach das Token erstellen.",
+                "Please confirm with \(ssoName) first – then create the token."))
         }
         let name = try req.content.decode(DeviceInput.self).name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard (1...60).contains(name.count) else {
-            return try await page(req, open: .devices, status: .unprocessableEntity, error: "Der Name muss 1 bis 60 Zeichen haben.")
+            return try await page(req, open: .devices, status: .unprocessableEntity, error: loc("Der Name muss 1 bis 60 Zeichen haben.", "The name must have 1 to 60 characters."))
         }
         let issued = try await APITokenService(db: req.db).issue(userID: try req.userID, name: name, kind: .manual)
         return try await page(req, open: .devices, newToken: issued.token)
@@ -249,7 +251,7 @@ struct AccountController {
     func revokeDevice(req: Request) async throws -> HTMLResponse {
         guard let id = req.parameters.get("deviceID", as: UUID.self) else { throw Abort(.notFound) }
         try await APITokenService(db: req.db).revoke(id: id, userID: try req.userID)
-        return try await page(req, open: .devices, notice: "Gerät abgemeldet.")
+        return try await page(req, open: .devices, notice: loc("Gerät abgemeldet.", "Device signed out."))
     }
 
     /// `GET /account`: renders the account page, with notices for `?sso=` results and `?welcome=1`, opening the block
@@ -262,16 +264,18 @@ struct AccountController {
         let welcome = (try? req.query.get(String.self, at: "welcome")) == "1"
         let name = req.application.loginSettings.current.oidc?.displayName ?? "SSO"
         switch try? req.query.get(String.self, at: "sso") {
-        case "linked": return try await page(req, open: .sso, notice: "Mit \(name) verknüpft.")
-        case "taken": return try await page(req, open: .sso, error: "Dieses \(name)-Konto ist schon mit einem anderen WatchSwifty-Konto verknüpft.")
+        case "linked": return try await page(req, open: .sso, notice: loc("Mit \(name) verknüpft.", "Linked with \(name)."))
+        case "taken": return try await page(req, open: .sso, error: loc("Dieses \(name)-Konto ist schon mit einem anderen WatchSwifty-Konto verknüpft.",
+            "This \(name) account is already linked with another WatchSwifty account."))
         case "host":
             let address = req.application.loginSettings.current.oidc?.canonicalOrigin ?? ""
-            return try await page(req, open: .sso, notice: "Verknüpfen geht nur über \(address) – dort erneut anmelden und klicken.")
+            return try await page(req, open: .sso, notice: loc("Verknüpfen geht nur über \(address) – dort erneut anmelden und klicken.",
+                                                               "Linking only works through \(address) – sign in there again and click."))
         default: break
         }
         // `?open=devices` after „Über … bestätigen“; unknown values open nothing.
         let open = welcome ? .tmdb : (try? req.query.get(String.self, at: "open")).flatMap(AccountBlock.init(rawValue:))
-        return try await page(req, open: open, notice: welcome ? "Willkommen – trag hier deinen TMDB-Token ein." : nil)
+        return try await page(req, open: open, notice: welcome ? loc("Willkommen – trag hier deinen TMDB-Token ein.", "Welcome – enter your TMDB token here.") : nil)
     }
 
     /// `POST /account/password`: changes the user's password.
@@ -286,7 +290,7 @@ struct AccountController {
         } catch let error as APIError {
             return try await page(req, open: .password, status: error.status, error: error.message)
         }
-        return try await page(req, open: .password, notice: "Passwort geändert.")
+        return try await page(req, open: .password, notice: loc("Passwort geändert.", "Password changed."))
     }
 
     /// `POST /account/email`: sets or removes the user's e-mail address.
@@ -301,7 +305,8 @@ struct AccountController {
             return try await page(req, open: .email, status: error.status, error: error.message)
         }
         let removed = input.email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        return try await page(req, open: .email, notice: removed ? "E-Mail-Adresse entfernt." : "E-Mail-Adresse gespeichert.")
+        return try await page(req, open: .email, notice: removed ? loc("E-Mail-Adresse entfernt.",
+            "E-mail address removed.") : loc("E-Mail-Adresse gespeichert.", "E-mail address saved."))
     }
 
     /// `POST /account/tmdb-token`: stores the user's TMDB token after TMDB accepted it.
@@ -315,7 +320,7 @@ struct AccountController {
         } catch let error as APIError {
             return try await page(req, open: .tmdb, status: error.status, error: error.message)
         }
-        return try await page(req, open: .tmdb, notice: "TMDB-Token gespeichert.")
+        return try await page(req, open: .tmdb, notice: loc("TMDB-Token gespeichert.", "TMDB token saved."))
     }
 
     /// `POST /account/tmdb-token/remove`: removes the user's TMDB token.
@@ -324,7 +329,7 @@ struct AccountController {
     /// - Throws: Database errors.
     func removeToken(req: Request) async throws -> HTMLResponse {
         try await req.account.removeTMDBToken(user: try req.currentUser)
-        return try await page(req, open: .tmdb, notice: "TMDB-Token entfernt.")
+        return try await page(req, open: .tmdb, notice: loc("TMDB-Token entfernt.", "TMDB token removed."))
     }
 
     // MARK: - Alle Daten von TMDB neu laden
@@ -358,8 +363,8 @@ struct AccountController {
     ///   - req: The incoming request.
     ///   - open: The block to open.
     ///   - status: HTTP status of the response.
-    ///   - error: German error message to show.
-    ///   - notice: German success notice to show.
+    ///   - error: localized error message to show.
+    ///   - notice: Localized success notice to show.
     ///   - newToken: A freshly issued API token, shown only in this response.
     /// - Returns: The rendered page.
     /// - Throws: Database errors.

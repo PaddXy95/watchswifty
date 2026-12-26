@@ -31,71 +31,81 @@ struct AdminUsersPage: HTML {
     var confirm: AdminConfirmBox? = nil
 
     var body: some HTML {
-        PageLayout(title: "Benutzer", nav: nav) {
+        PageLayout(title: loc("Benutzer", "Users"), nav: nav) {
             SectionTabs.admin(.users)
-            h1 { "Benutzer" }
+            h1 { loc("Benutzer", "Users") }
             Messages(error: error, notice: notice)
             if let ssoName, let readiness {
                 p(.class("muted")) {
-                    "\(readiness.linked) von \(readiness.total) Konten mit \(ssoName) verknüpft · Admin verknüpft: \(readiness.adminLinked ? "ja" : "nein")"
+                    loc("\(readiness.linked) von \(readiness.total) Konten mit \(ssoName) verknüpft · Admin verknüpft: \(readiness.adminLinked ? "ja" : "nein")",
+                        "\(readiness.linked) of \(readiness.total) accounts linked with \(ssoName) · Admin linked: \(readiness.adminLinked ? "yes" : "no")")
                     if passwordLogin {
-                        " – Erst wenn alle verknüpft sind (mindestens ein Admin), den Passwort-Login unter Admin → System abschalten."
+                        loc(" – Erst wenn alle verknüpft sind (mindestens ein Admin), den Passwort-Login unter Admin → System abschalten.",
+                            " – Turn off password sign-in under Admin → System only when all are linked (at least one admin).")
                     }
                 }
             }
             if let confirm {
                 div(.class("admin-confirm")) {
                     p(.class("muted")) {
-                        "Admin-Rechte vergeben sowie Passwort oder Verknüpfungslink für andere Admins: erst bestätigen, dass du es bist (gilt 5 Minuten)."
+                        loc("Admin-Rechte vergeben sowie Passwort oder Verknüpfungslink für andere Admins: erst bestätigen, dass du es bist (gilt 5 Minuten).",
+                            "To grant admin rights, or to set a password or create a SSO link for other admins, first confirm that it is you (valid for 5 minutes).")
                     }
                     switch confirm {
                     case .password:
                         form(.method(.post), .action("/admin/users/confirm"), .class("inline-form")) {
-                            input(.type(.password), .name("password"), .required, .custom(name: "placeholder", value: "Dein Passwort"),
-                                  .custom(name: "aria-label", value: "Dein Passwort"), .custom(name: "autocomplete", value: "current-password"))
-                            button(.type(.submit)) { "Bestätigen" }
+                            input(.type(.password), .name("password"), .required, .custom(name: "placeholder", value: loc("Dein Passwort", "Your password")),
+                                  .custom(name: "aria-label", value: loc("Dein Passwort", "Your password")), .custom(name: "autocomplete", value: "current-password"))
+                            button(.type(.submit)) { loc("Bestätigen", "Confirm") }
                         }
                     case let .sso(name):
                         form(.method(.post), .action("/admin/users/confirm-sso"), .class("inline-form")) {
-                            button(.type(.submit)) { "Über \(name) bestätigen" }
+                            button(.type(.submit)) { loc("Über \(name) bestätigen", "Confirm with \(name)") }
                         }
                     }
                 }
             }
             if let ssoLink {
                 p(.class("notice")) {
-                    "Verknüpfungslink für \(ssoLink.username) (7 Tage gültig, nur jetzt sichtbar – bitte weitergeben): "
+                    loc("Verknüpfungslink für \(ssoLink.username) (7 Tage gültig, nur jetzt sichtbar – bitte weitergeben): ",
+                        "SSO link for \(ssoLink.username) (valid for 7 days, visible only now – please pass it on): ")
                     code { ssoLink.url }
                 }
             }
             table {
-                thead { tr { th { "Benutzername" }; th { "Rolle" }; th { "E-Mail" }; th { "Angelegt" }; th { "Aktionen" } } }
+                thead { tr { th { loc("Benutzername", "Username") }; th { loc("Rolle",
+                    "Role") }; th { loc("E-Mail", "E-mail") }; th { loc("Angelegt", "Created") }; th { loc("Aktionen", "Actions") } } }
                 tbody {
                     for row in users {
                         UserRow(row: row, isSelf: row.user.id == currentUserID, ssoName: ssoName, passwordLogin: passwordLogin)
                     }
                 }
             }
-            h2 { "Konto anlegen" }
+            h2 { loc("Konto anlegen", "Create account") }
             if !passwordLogin {
-                p(.class("muted")) { "Der Passwort-Login ist abgeschaltet: neue Konten nur per Einladung (Mail) – oder die Person meldet sich einfach über \(ssoName ?? "SSO") an." }
+                p(.class("muted")) { loc("Der Passwort-Login ist abgeschaltet: neue Konten nur per Einladung (Mail) – oder die Person meldet sich einfach über \(ssoName ?? "SSO") an.",
+                                         "Password sign-in is off: new accounts only by invitation (mail) – or the person simply signs in with \(ssoName ?? "SSO").") }
             } else if mailConfigured {
-                p(.class("muted")) { "Mit E-Mail-Adresse und ohne Startpasswort bekommt die Person eine Einladung und legt ihr Passwort selbst fest." }
+                p(.class("muted")) { loc("Mit E-Mail-Adresse und ohne Startpasswort bekommt die Person eine Einladung und legt ihr Passwort selbst fest.",
+                                         "With an e-mail address and without an initial password, the person gets an invitation and chooses their own password.") }
             } else {
-                p(.class("muted")) { "Einladungen per Mail gehen erst, wenn der Mail-Versand unter Admin → System eingerichtet ist." }
+                p(.class("muted")) { loc("Einladungen per Mail gehen erst, wenn der Mail-Versand unter Admin → System eingerichtet ist.",
+                                         "Invitations by mail only work once mail is set up under Admin → System.") }
             }
             form(.method(.post), .action("/admin/users")) {
                 label {
-                    "Benutzername"
+                    loc("Benutzername", "Username")
                     input(.type(.text), .name("username"), .required, .custom(name: "autocomplete", value: "off"))
                 }
                 label {
-                    "E-Mail-Adresse (optional)"
+                    loc("E-Mail-Adresse (optional)", "E-mail address (optional)")
                     input(.type(.email), .name("email"), .custom(name: "autocomplete", value: "off"))
                 }
                 if passwordLogin {
                 label {
-                    mailConfigured ? "Startpasswort (mindestens 8 Zeichen; leer lassen für eine Einladung)" : "Startpasswort (mindestens 8 Zeichen)"
+                    mailConfigured ? loc("Startpasswort (mindestens 8 Zeichen; leer lassen für eine Einladung)",
+                                         "Initial password (at least 8 characters; leave empty for an invitation)") : loc("Startpasswort (mindestens 8 Zeichen)",
+                                             "Initial password (at least 8 characters)")
                     input(.type(.password), .name("password"), .custom(name: "autocomplete", value: "new-password"))
                         .attributes(.required, when: !mailConfigured)
                 }
@@ -104,7 +114,7 @@ struct AdminUsersPage: HTML {
                     input(.type(.checkbox), .name("isAdmin"), .value("true"))
                     "Admin"
                 }
-                button(.type(.submit), .class("primary")) { "Konto anlegen" }
+                button(.type(.submit), .class("primary")) { loc("Konto anlegen", "Create account") }
             }
         }
     }
@@ -152,12 +162,13 @@ struct UserRow: HTML {
         tr {
             td { user.username; if isSelf { " (du)" } }
             td {
-                if user.isAdmin { span(.class("badge")) { "Admin" } } else { "Benutzer" }
+                if user.isAdmin { span(.class("badge")) { "Admin" } } else { loc("Benutzer", "User") }
                 if let ssoName, row.ssoLinked { " "; span(.class("badge")) { ssoName } }
                 switch row.invite {
                 case .none: ""
-                case .pending(let expires): span(.class("muted")) { " · Einladung offen (bis \(CalendarDay.display(CalendarDay.today(now: expires))))" }
-                case .expired: span(.class("muted")) { " · Einladung abgelaufen" }
+                case .pending(let expires): span(.class("muted")) { loc(" · Einladung offen (bis \(CalendarDay.display(CalendarDay.today(now: expires))))",
+                    " · Invitation pending (until \(CalendarDay.display(CalendarDay.today(now: expires))))") }
+                case .expired: span(.class("muted")) { loc(" · Einladung abgelaufen", " · Invitation expired") }
                 }
             }
             td { row.emailHint ?? "–" }
@@ -166,29 +177,29 @@ struct UserRow: HTML {
                 let id = user.id?.uuidString ?? ""
                 if let ssoName, !row.ssoLinked, !isSelf {
                     form(.method(.post), .action("/admin/users/\(id)/sso-link"), .class("inline-form")) {
-                        button(.type(.submit)) { "Verknüpfungslink (\(ssoName))" }
+                        button(.type(.submit)) { loc("Verknüpfungslink (\(ssoName))", "SSO link (\(ssoName))") }
                     }
                 }
                 if !user.hasPassword, !row.ssoLinked {
                     form(.method(.post), .action("/admin/users/\(id)/invite"), .class("inline-form")) {
-                        button(.type(.submit)) { "Einladung erneut senden" }
+                        button(.type(.submit)) { loc("Einladung erneut senden", "Resend invitation") }
                     }
                 }
                 if passwordLogin {
                 form(.method(.post), .action("/admin/users/\(id)/password"), .class("inline-form")) {
-                    input(.type(.password), .name("password"), .required, .custom(name: "placeholder", value: "Neues Passwort"),
+                    input(.type(.password), .name("password"), .required, .custom(name: "placeholder", value: loc("Neues Passwort", "New password")),
                           .custom(name: "autocomplete", value: "new-password"))
-                    button(.type(.submit)) { "Passwort setzen" }
+                    button(.type(.submit)) { loc("Passwort setzen", "Set password") }
                 }
                 }
                 form(.method(.post), .action("/admin/users/\(id)/admin"), .class("inline-form")) {
                     input(.type(.hidden), .name("isAdmin"), .value(user.isAdmin ? "false" : "true"))
-                    button(.type(.submit)) { user.isAdmin ? "Admin entziehen" : "Zum Admin machen" }
+                    button(.type(.submit)) { user.isAdmin ? loc("Admin entziehen", "Remove admin") : loc("Zum Admin machen", "Make admin") }
                 }
                 if !isSelf {
                     button(.hx.delete("/admin/users/\(id)"),
-                           .hx.confirm("Konto „\(user.username)“ und alle zugehörigen Daten löschen?"),
-                           .hx.target("main"), .hx.select("main"), .hx.swap(.outerHTML)) { "Löschen" }
+                           .hx.confirm(loc("Konto „\(user.username)“ und alle zugehörigen Daten löschen?", "Delete the account “\(user.username)” and all its data?")),
+                           .hx.target("main"), .hx.select("main"), .hx.swap(.outerHTML)) { loc("Löschen", "Delete") }
                 }
             }
         }

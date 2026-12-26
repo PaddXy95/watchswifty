@@ -77,14 +77,16 @@ struct StreamingSettingsService {
                     try await availability.refresh(title, tmdb: tmdb)
                     try await AvailabilityNoticeService(db: db).reconcile(titleID: title.requireID())
                 } catch let error as TMDBError {
-                    logger.info("Verfügbarkeit für „\(title.name)“ nicht abgefragt: \(error)")
+                    logger.info(.loc("Verfügbarkeit für „\(title.name)“ nicht abgefragt: \(error)", "Availability for “\(title.name)” not fetched: \(error)"))
                     if error == .missingToken || error == .unauthorized { return }
                 } catch {
-                    logger.warning("Verfügbarkeit für „\(title.name)“ nicht abgefragt: \(String(describing: type(of: error)))")
+                    logger.warning(.loc("Verfügbarkeit für „\(title.name)“ nicht abgefragt: \(String(describing: type(of: error)))",
+                                       "Availability for “\(title.name)” not fetched: \(String(describing: type(of: error)))"))
                 }
             }
         } catch {
-            logger.warning("Verfügbarkeit nach Landwechsel: \(String(describing: type(of: error)))")
+            logger.warning(.loc("Verfügbarkeit nach Landwechsel: \(String(describing: type(of: error)))",
+                               "Availability after changing the country: \(String(describing: type(of: error)))"))
         }
     }
 }

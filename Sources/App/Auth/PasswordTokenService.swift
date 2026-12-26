@@ -9,11 +9,12 @@ enum PasswordLinkProblem: Error, Equatable {
     /// An invitation whose seven days have passed.
     case expiredInvite
 
-    /// The German message shown on the reset page.
+    /// The localized message shown on the reset page.
     var message: String {
         switch self {
-        case .invalid: "Der Link ist ungültig oder abgelaufen. Fordere unter „Passwort vergessen“ einen neuen an – bei einer Einladung wende dich an deinen Admin."
-        case .expiredInvite: "Die Einladung ist abgelaufen – bitte wende dich an deinen Admin."
+        case .invalid: loc("Der Link ist ungültig oder abgelaufen. Fordere unter „Passwort vergessen“ einen neuen an – bei einer Einladung wende dich an deinen Admin.",
+                           "The link is invalid or has expired. Request a new one under “Forgot password” – for an invitation, contact your admin.")
+        case .expiredInvite: loc("Die Einladung ist abgelaufen – bitte wende dich an deinen Admin.", "The invitation has expired – please contact your admin.")
         }
     }
 }

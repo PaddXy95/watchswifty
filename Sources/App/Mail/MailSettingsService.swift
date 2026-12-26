@@ -21,20 +21,29 @@ struct MailSettingsInput: Content {
 
 /// Reads and writes the mail settings, sealed with the server key like the TMDB tokens.
 struct MailSettingsService {
-    /// German error text for a missing or malformed server name.
-    static let hostMessage = "Bitte einen Server angeben."
-    /// German error text for a port outside 1…65535.
-    static let portMessage = "Port muss zwischen 1 und 65535 liegen."
-    /// German error text for an unknown encryption.
-    static let encryptionMessage = "Bitte eine Verschlüsselung wählen."
-    /// German error text for an invalid WatchSwifty address.
-    static let baseURLMessage = "Adresse von WatchSwifty: z. B. https://watch.example.lan (ohne Pfad)."
-    /// German error text when the stored password may not be kept because the connection changed.
-    static let passwordReentryMessage = "Bitte das Passwort neu eingeben – Server, Port, Verschlüsselung oder Benutzer wurden geändert."
-    /// German error text when a user is set but no password is entered or stored.
-    static let passwordMissingMessage = "Bitte ein Passwort angeben."
-    /// German error text for a password entered without a user.
-    static let passwordWithoutUserMessage = "Ein Passwort gilt nur mit Benutzer – bitte den Benutzer eintragen oder das Passwort leer lassen."
+    /// localized error text for a missing or malformed server name.
+    static var hostMessage: String { loc("Bitte einen Server angeben.", "Please enter a server.") }
+    /// localized error text for a port outside 1…65535.
+    static var portMessage: String { loc("Port muss zwischen 1 und 65535 liegen.", "The port must be between 1 and 65535.") }
+    /// localized error text for an unknown encryption.
+    static var encryptionMessage: String { loc("Bitte eine Verschlüsselung wählen.", "Please choose an encryption.") }
+    /// localized error text for an invalid WatchSwifty address.
+    static var baseURLMessage: String {
+        loc("Adresse von WatchSwifty: z. B. https://watch.example.lan (ohne Pfad).",
+            "Address of WatchSwifty: e.g. https://watch.example.lan (without a path).")
+    }
+    /// localized error text when the stored password may not be kept because the connection changed.
+    static var passwordReentryMessage: String {
+        loc("Bitte das Passwort neu eingeben – Server, Port, Verschlüsselung oder Benutzer wurden geändert.",
+            "Please enter the password again – server, port, encryption or user were changed.")
+    }
+    /// localized error text when a user is set but no password is entered or stored.
+    static var passwordMissingMessage: String { loc("Bitte ein Passwort angeben.", "Please enter a password.") }
+    /// localized error text for a password entered without a user.
+    static var passwordWithoutUserMessage: String {
+        loc("Ein Passwort gilt nur mit Benutzer – bitte den Benutzer eintragen oder das Passwort leer lassen.",
+            "A password only works with a user – please enter the user or leave the password empty.")
+    }
 
     let db: any Database
     /// Cipher sealing the settings JSON (`TokenCipher`, server key).
@@ -54,7 +63,7 @@ struct MailSettingsService {
     /// Validates the form input and stores it sealed in `app_settings.mail_config`.
     /// - Parameter input: The submitted form values; an empty password keeps the stored one if the connection is unchanged.
     /// - Returns: The validated settings.
-    /// - Throws: `APIError.validation` with a German message for invalid input; encryption and database errors.
+    /// - Throws: `APIError.validation` with a localized message for invalid input; encryption and database errors.
     @discardableResult
     func save(_ input: MailSettingsInput) async throws -> MailSettings {
         let settings = try validated(input, stored: try await state().settings)
@@ -78,7 +87,7 @@ struct MailSettingsService {
     ///   - input: The submitted form values.
     ///   - stored: The currently stored settings, to keep their password.
     /// - Returns: The normalized settings (default sender name „WatchSwifty“, line breaks removed from it).
-    /// - Throws: `APIError.validation` with a German message for any invalid field.
+    /// - Throws: `APIError.validation` with a localized message for any invalid field.
     private func validated(_ input: MailSettingsInput, stored: MailSettings?) throws -> MailSettings {
         let host = input.host.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !host.isEmpty, !host.contains(where: { $0.isWhitespace || $0 == "/" }) else { throw APIError.validation(Self.hostMessage) }

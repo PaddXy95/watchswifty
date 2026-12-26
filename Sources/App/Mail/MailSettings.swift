@@ -10,7 +10,7 @@ enum MailEncryption: String, Codable, CaseIterable, Sendable {
         switch self {
         case .starttls: "STARTTLS"
         case .ssl: "SSL/TLS"
-        case .plain: "keine"
+        case .plain: loc("keine", "none")
         }
     }
 

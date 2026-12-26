@@ -46,7 +46,7 @@ struct StreamingProviderChoices: HTML, Sendable {
     var body: some HTML {
         div(.id("streaming-providers"), .class("provider-choices")) {
             if providers.isEmpty {
-                p(.class("muted")) { "Für dieses Land kennt TMDB keine Streamingdienste." }
+                p(.class("muted")) { loc("Für dieses Land kennt TMDB keine Streamingdienste.", "TMDB knows no streaming services for this country.") }
             }
             // Chosen services this country's list does not show stay chosen (spec §2).
             for id in selected.subtracting(providers.map(\.providerID)).sorted() {
@@ -75,19 +75,21 @@ struct AccountStreamingSection: HTML, Sendable {
 
     var body: some HTML {
         p(.class("muted")) {
-            "Wähle das Land und die Dienste, die du abonniert hast. Auf den Detailseiten und unter „Später ansehen“ werden sie "
-            "hervorgehoben; auf Wunsch bekommst du eine Nachricht, sobald ein Titel deiner Liste dort läuft. "
-            DocsLink(page: "accounts.md", label: "Mehr dazu")
+            loc("Wähle das Land und die Dienste, die du abonniert hast. Auf den Detailseiten und unter „Später ansehen“ werden sie ",
+                "Choose the country and the services you subscribe to. On the title pages and under “Watch later” they are ")
+            loc("hervorgehoben; auf Wunsch bekommst du eine Nachricht, sobald ein Titel deiner Liste dort läuft. ",
+                "highlighted; if you like, you get a message as soon as a title on your list is available there. ")
+            DocsLink(page: "accounts.md", label: loc("Mehr dazu", "Learn more"))
             "."
         }
         if !state.hasToken {
-            p(.class("muted")) { "Für die Auswahl der Dienste wird ein TMDB-Token benötigt (siehe oben)." }
+            p(.class("muted")) { loc("Für die Auswahl der Dienste wird ein TMDB-Token benötigt (siehe oben).", "Choosing services needs a TMDB token (see above).") }
         } else if let loadError = state.loadError {
             p(.class("error")) { loadError }
         } else {
             form(.method(.post), .action("/account/streaming"), .class("streaming-form")) {
                 label {
-                    "Land "
+                    loc("Land ", "Country ")
                     select(.name("region"), .hx.get("/account/streaming/providers"), .hx.target("#streaming-providers"),
                            .hx.swap(.outerHTML), .hx.trigger(.event(.change))) {
                         for region in state.regions {
@@ -96,7 +98,7 @@ struct AccountStreamingSection: HTML, Sendable {
                     }
                 }
                 StreamingProviderChoices(providers: state.providers, selected: state.selected)
-                button(.type(.submit), .class("primary")) { "Speichern" }
+                button(.type(.submit), .class("primary")) { loc("Speichern", "Save") }
             }
         }
     }

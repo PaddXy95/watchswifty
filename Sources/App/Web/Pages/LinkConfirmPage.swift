@@ -22,17 +22,19 @@ struct LinkConfirmPage: HTML {
     }
 
     var body: some HTML {
-        PageLayout(title: "SSO verknüpfen", nav: nil) {
+        PageLayout(title: loc("SSO verknüpfen", "Link SSO"), nav: nil) {
             section(.class("login")) {
                 h1 { "WatchSwifty" }
-                p { "Dein \(ssoName)-Konto „\(providerAccount)“ wird mit dem WatchSwifty-Konto „\(username)“ verknüpft." }
+                p { loc("Dein \(ssoName)-Konto „\(providerAccount)“ wird mit dem WatchSwifty-Konto „\(username)“ verknüpft.",
+                        "Your \(ssoName) account “\(providerAccount)” will be linked with the WatchSwifty account “\(username)”.") }
                 p(.class("notice")) {
-                    "Danach meldest du dich über \(ssoName) als „\(username)“ an. Ist das nicht dein Konto, brich hier ab."
+                    loc("Danach meldest du dich über \(ssoName) als „\(username)“ an. Ist das nicht dein Konto, brich hier ab.",
+                        "After that you sign in with \(ssoName) as “\(username)”. If this is not your account, cancel here.")
                 }
                 form(.method(.post), .action("/auth/oidc/link")) {
-                    button(.type(.submit), .class("primary")) { "Verknüpfen" }
+                    button(.type(.submit), .class("primary")) { loc("Verknüpfen", "Link") }
                 }
-                p { a(.href("/auth/oidc/cancel")) { "Abbrechen" } }
+                p { a(.href("/auth/oidc/cancel")) { loc("Abbrechen", "Cancel") } }
             }
         }
     }

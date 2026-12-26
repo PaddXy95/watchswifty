@@ -20,9 +20,15 @@ struct OIDCController {
     /// Form field of `POST /auth/oidc/new-account`.
     struct NewAccountInput: Content { var username: String }
 
-    static let expiredMessage = "Anmeldung abgelaufen – bitte erneut versuchen."
-    static let invalidLinkMessage = "Der Verknüpfungslink ist ungültig oder abgelaufen – bitte den Admin um einen neuen bitten."
-    static let otherAccountMessage = "In diesem Browser ist ein anderes Konto angemeldet – bitte erst abmelden und den Link dann erneut öffnen."
+    static var expiredMessage: String { loc("Anmeldung abgelaufen – bitte erneut versuchen.", "Sign-in expired – please try again.") }
+    static var invalidLinkMessage: String {
+        loc("Der Verknüpfungslink ist ungültig oder abgelaufen – bitte den Admin um einen neuen bitten.",
+            "The SSO link is invalid or has expired – please ask the admin for a new one.")
+    }
+    static var otherAccountMessage: String {
+        loc("In diesem Browser ist ein anderes Konto angemeldet – bitte erst abmelden und den Link dann erneut öffnen.",
+            "Another account is signed in in this browser – please sign out first and then open the link again.")
+    }
     /// Session key for intents only a signed-in user can start (`link`, `reauth`); never taken from the URL.
     static let intentKey = "oidc.intent"
     /// Session key: state of the `link`/`reauth` flow this session started (binds the flow cookie to the session).
@@ -133,8 +139,8 @@ struct OIDCController {
             }
         }
         if let error = try? req.query.get(String.self, at: "error") {
-            req.logger.notice("OIDC: Provider meldet \(error.prefix(40))")
-            return try await failure(req, error == "access_denied" ? .denied : .failed(logReason: "Provider-Fehler"),
+            req.logger.notice(.loc("OIDC: Provider meldet \(error.prefix(40))", "OIDC: provider reports \(error.prefix(40))"))
+            return try await failure(req, error == "access_denied" ? .denied : .failed(logReason: loc("Provider-Fehler", "Provider error")),
                                      returnTo: flow.returnTo)
         }
         guard let code = try? req.query.get(String.self, at: "code"), !code.isEmpty else {
@@ -178,7 +184,8 @@ struct OIDCController {
         }
         if flow.intent == .reauth, let user = req.auth.get(User.self) {
             guard let owner = try await service.account(for: identity), owner.id == user.id else {
-                return try await page(req, status: .forbidden, error: "Bei \(oidc.displayName) ist ein anderes Konto angemeldet.")
+                return try await page(req, status: .forbidden, error: loc("Bei \(oidc.displayName) ist ein anderes Konto angemeldet.",
+                    "Another account is signed in at \(oidc.displayName)."))
             }
             try await service.syncEmail(user, from: identity)
             req.session.data[Self.verifiedAtKey] = String(Date.now.timeIntervalSince1970)
@@ -395,7 +402,7 @@ struct OIDCController {
         return response
     }
 
-    /// Logs an OIDC error and renders the login page with its German message and matching status.
+    /// Logs an OIDC error and renders the login page with its localized message and matching status.
     /// - Parameters:
     ///   - req: The request.
     ///   - error: The error.
@@ -403,7 +410,7 @@ struct OIDCController {
     /// - Returns: The login page.
     /// - Throws: Errors reading the mail settings or rendering.
     private func failure(_ req: Request, _ error: OIDCError, returnTo: String?) async throws -> Response {
-        req.logger.warning("OIDC-Anmeldung fehlgeschlagen: \(error.logDescription)")
+        req.logger.warning(.loc("OIDC-Anmeldung fehlgeschlagen: \(error.logDescription)", "OIDC sign-in failed: \(error.logDescription)"))
         let name = req.application.loginSettings.current.oidc?.displayName ?? "SSO"
         return try await page(req, status: Self.status(for: error), error: error.message(name: name), returnTo: returnTo)
     }
@@ -412,7 +419,7 @@ struct OIDCController {
     /// - Parameters:
     ///   - req: The request.
     ///   - status: The HTTP status.
-    ///   - error: The German error message.
+    ///   - error: The localized error message.
     ///   - returnTo: The return path to keep in the login form.
     /// - Returns: The login page.
     /// - Throws: Errors reading the mail settings or rendering.
@@ -462,7 +469,8 @@ let canonicalMarker = "oidc_c"
 func canonicalRedirect(_ req: Request, _ oidc: OIDCConfig) -> Response? {
     guard !isCanonical(req, oidc) else { return nil }
     if req.url.query?.split(separator: "&").contains(where: { $0.hasPrefix(canonicalMarker + "=") }) == true {
-        req.logger.warning("OIDC: Die Anfrage kommt nicht mit der Adresse \(oidc.canonicalOrigin) an – der Reverse-Proxy sollte Host (inkl. Port) oder X-Forwarded-Host weitergeben.")
+        req.logger.warning(.loc("OIDC: Die Anfrage kommt nicht mit der Adresse \(oidc.canonicalOrigin) an – der Reverse-Proxy sollte Host (inkl. Port) oder X-Forwarded-Host weitergeben.",
+                               "OIDC: the request does not arrive with the address \(oidc.canonicalOrigin) – the reverse proxy should pass on Host (including the port) or X-Forwarded-Host."))
         return nil
     }
     let separator = req.url.query == nil ? "?" : "&"

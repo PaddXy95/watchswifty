@@ -16,7 +16,7 @@ struct OIDCKeySet: Sendable {
     static func from(jwks data: Data) async throws -> OIDCKeySet {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let entries = root["keys"] as? [[String: Any]] else {
-            throw OIDCError.misconfigured(logReason: "JWKS nicht lesbar")
+            throw OIDCError.misconfigured(logReason: loc("JWKS nicht lesbar", "JWKS not readable"))
         }
         let keys = JWTKeyCollection()
         var keyIDs: Set<String> = []
@@ -31,7 +31,7 @@ struct OIDCKeySet: Sendable {
             if let kid { keyIDs.insert(kid) }
             added += 1
         }
-        guard added > 0 else { throw OIDCError.misconfigured(logReason: "JWKS enthält keinen nutzbaren Signaturschlüssel") }
+        guard added > 0 else { throw OIDCError.misconfigured(logReason: loc("JWKS enthält keinen nutzbaren Signaturschlüssel", "JWKS contains no usable signing key")) }
         return OIDCKeySet(keys: keys, keyIDs: keyIDs, keyCount: added)
     }
 }
@@ -87,11 +87,11 @@ struct OIDCTokenValidator: Sendable {
         let parts = idToken.split(separator: ".", omittingEmptySubsequences: false)
         guard parts.count == 3, let headerData = base64URLDecoded(parts[0]),
               let header = try? JSONDecoder().decode(Header.self, from: headerData), let alg = header.alg else {
-            throw OIDCError.failed(logReason: "ID-Token hat kein gültiges Format")
+            throw OIDCError.failed(logReason: loc("ID-Token hat kein gültiges Format", "ID token has no valid format"))
         }
         guard Self.allowedAlgorithms.contains(alg) else {
             if alg.uppercased().hasPrefix("HS") { throw OIDCError.symmetricSigning }
-            throw OIDCError.failed(logReason: "ID-Token mit nicht erlaubtem Algorithmus \(alg)")
+            throw OIDCError.failed(logReason: loc("ID-Token mit nicht erlaubtem Algorithmus \(alg)", "ID token with a disallowed algorithm \(alg)"))
         }
         if let kid = header.kid, !keySet.keyIDs.contains(kid) {
             throw OIDCError.unknownKey(kid: kid)
@@ -100,23 +100,23 @@ struct OIDCTokenValidator: Sendable {
         do {
             claims = try await keySet.keys.verify(idToken, as: Claims.self, iteratingKeys: header.kid == nil)
         } catch {
-            throw OIDCError.failed(logReason: "ID-Token-Signatur ungültig")
+            throw OIDCError.failed(logReason: loc("ID-Token-Signatur ungültig", "ID token signature invalid"))
         }
-        guard claims.iss == issuer else { throw OIDCError.failed(logReason: "ID-Token von fremdem Issuer \(claims.iss)") }
-        guard claims.aud.value.contains(clientID) else { throw OIDCError.failed(logReason: "ID-Token für einen anderen Client") }
+        guard claims.iss == issuer else { throw OIDCError.failed(logReason: loc("ID-Token von fremdem Issuer \(claims.iss)", "ID token from another issuer \(claims.iss)")) }
+        guard claims.aud.value.contains(clientID) else { throw OIDCError.failed(logReason: loc("ID-Token für einen anderen Client", "ID token for another client")) }
         if claims.aud.value.count > 1 || claims.azp != nil {
-            guard claims.azp == clientID else { throw OIDCError.failed(logReason: "ID-Token mit falschem azp") }
+            guard claims.azp == clientID else { throw OIDCError.failed(logReason: loc("ID-Token mit falschem azp", "ID token with a wrong azp")) }
         }
         guard now.timeIntervalSince1970 <= claims.exp + Self.leeway else {
-            throw OIDCError.failed(logReason: "ID-Token abgelaufen")
+            throw OIDCError.failed(logReason: loc("ID-Token abgelaufen", "ID token expired"))
         }
         if let iat = claims.iat, iat > now.timeIntervalSince1970 + Self.leeway {
-            throw OIDCError.failed(logReason: "ID-Token aus der Zukunft (iat)")
+            throw OIDCError.failed(logReason: loc("ID-Token aus der Zukunft (iat)", "ID token from the future (iat)"))
         }
         guard let tokenNonce = claims.nonce, tokenNonce == nonce else {
-            throw OIDCError.failed(logReason: "ID-Token mit falschem nonce")
+            throw OIDCError.failed(logReason: loc("ID-Token mit falschem nonce", "ID token with a wrong nonce"))
         }
-        guard !claims.sub.isEmpty else { throw OIDCError.failed(logReason: "ID-Token ohne sub") }
+        guard !claims.sub.isEmpty else { throw OIDCError.failed(logReason: loc("ID-Token ohne sub", "ID token without sub")) }
         return OIDCIdentity(issuer: claims.iss, subject: claims.sub, preferredUsername: claims.preferred_username,
                             email: claims.email, name: claims.name)
     }

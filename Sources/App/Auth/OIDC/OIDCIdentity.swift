@@ -26,22 +26,22 @@ enum OIDCError: Error, Equatable {
 
     /// Message for the login page (spec „Fehlerfälle“); `name` is the SSO display name.
     /// - Parameter name: The SSO display name.
-    /// - Returns: The German message.
+    /// - Returns: The localized message.
     func message(name: String) -> String {
         switch self {
-        case .unreachable: "\(name) ist gerade nicht erreichbar."
-        case .denied: "\(name) hat die Anmeldung abgelehnt."
-        case .failed, .symmetricSigning, .misconfigured, .unknownKey: "Anmeldung über \(name) fehlgeschlagen."
+        case .unreachable: loc("\(name) ist gerade nicht erreichbar.", "\(name) cannot be reached right now.")
+        case .denied: loc("\(name) hat die Anmeldung abgelehnt.", "\(name) rejected the sign-in.")
+        case .failed, .symmetricSigning, .misconfigured, .unknownKey: loc("Anmeldung über \(name) fehlgeschlagen.", "Sign-in with \(name) failed.")
         }
     }
 
     /// Text for admins (System page, API): the cause, never a code or token.
     /// - Parameter name: The SSO display name.
-    /// - Returns: The German description.
+    /// - Returns: The localized description.
     func adminDescription(name: String) -> String {
         switch self {
-        case .unreachable: "\(name) ist nicht erreichbar."
-        case .denied: "\(name) hat abgelehnt."
+        case .unreachable: loc("\(name) ist nicht erreichbar.", "Cannot reach \(name).")
+        case .denied: loc("\(name) hat abgelehnt.", "\(name) rejected the request.")
         default: logDescription
         }
     }
@@ -49,13 +49,14 @@ enum OIDCError: Error, Equatable {
     /// Text for the log.
     var logDescription: String {
         switch self {
-        case .unreachable: "Provider nicht erreichbar"
-        case .denied: "Provider hat abgelehnt"
+        case .unreachable: loc("Provider nicht erreichbar", "Provider not reachable")
+        case .denied: loc("Provider hat abgelehnt", "Provider rejected the request")
         case .failed(let reason): reason
         case .symmetricSigning:
-            "Der Provider signiert ID-Tokens symmetrisch (HS*) – beim Provider einen asymmetrischen Signaturschlüssel einstellen (Authentik: beim Provider einen Signing Key wählen)."
+            loc("Der Provider signiert ID-Tokens symmetrisch (HS*) – beim Provider einen asymmetrischen Signaturschlüssel einstellen (Authentik: beim Provider einen Signing Key wählen).",
+                "The provider signs ID tokens symmetrically (HS*) – set an asymmetric signing key at the provider (Authentik: choose a signing key in the provider).")
         case .misconfigured(let reason): reason
-        case .unknownKey(let kid): "Unbekannter Schlüssel im ID-Token (kid \(kid ?? "–"))"
+        case .unknownKey(let kid): loc("Unbekannter Schlüssel im ID-Token (kid \(kid ?? "–"))", "Unknown key in the ID token (kid \(kid ?? "–"))")
         }
     }
 }

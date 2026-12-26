@@ -79,7 +79,7 @@ struct WatchLaterService {
             try await AvailabilityService(db: db).refresh(title, tmdb: tmdb, now: now)
             try await AvailabilityNoticeService(db: db).reconcile(titleID: titleID, now: now)
         } catch let error as TMDBError {
-            logger.info("Verfügbarkeit für „\(title.name)“ nicht abgefragt: \(error)")
+            logger.info(.loc("Verfügbarkeit für „\(title.name)“ nicht abgefragt: \(error)", "Availability for “\(title.name)” not fetched: \(error)"))
         }
     }
 

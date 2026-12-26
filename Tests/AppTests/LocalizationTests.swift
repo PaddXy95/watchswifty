@@ -27,6 +27,9 @@ struct LocalizationTests {
         "Import/EpisodeMatcher.swift": ["Teil 1 und 2"],
         "Import/NetflixTitleParser.swift": ["Staffel", "Teil", "Kapitel", "Ausgabe", "Buch", "Miniserie", "Limitierte Serie", " – Staffel "],
         "Import/TitleNormalizer.swift": ["ß"],
+        // Command arguments keep their names.
+        "Auth/ResetPasswordCommand.swift": ["benutzer"],
+        "Auth/OIDC/OIDCCommands.swift": ["benutzer", "neu"],
         // CSS classes, element IDs and table names.
         "Import/FilmListMigrations.swift": ["film_list_entries"],
         "Web/Pages/StandardImportPage.swift": ["film-imported", "film-status", "card film-entry", "film-entry-body", "closest .film-entry"],
@@ -47,62 +50,20 @@ struct LocalizationTests {
         "API/APIHandler+StandardImport.swift",
         "API/APIUpload.swift",
         "API/DeviceNoticeService.swift",
-        "Account/AccountController.swift",
-        "Account/AccountService.swift",
-        "Admin/AdminConfirmation.swift",
-        "Admin/AdminUsersController.swift",
-        "Admin/SystemController.swift",
-        "Admin/UpdateCheck.swift",
-        "Admin/UserAdminService.swift",
-        "Auth/AccountValidation.swift",
-        "Auth/AdminBootstrap.swift",
-        "Auth/AuthController.swift",
-        "Auth/ForgotPasswordService.swift",
-        "Auth/OIDC/LiveOIDCProvider.swift",
-        "Auth/OIDC/LoginSettings.swift",
-        "Auth/OIDC/OIDCCommands.swift",
-        "Auth/OIDC/OIDCController.swift",
-        "Auth/OIDC/OIDCIdentity.swift",
-        "Auth/OIDC/OIDCLoginService.swift",
-        "Auth/OIDC/OIDCSettings.swift",
-        "Auth/OIDC/OIDCTokenValidator.swift",
-        "Auth/PasswordResetController.swift",
-        "Auth/PasswordTokenService.swift",
-        "Auth/ResetPasswordCommand.swift",
-        "Auth/TokenCipher.swift",
         "Availability/AvailabilityPass.swift",
-        "Availability/StreamingSettingsService.swift",
-        "Availability/WatchLaterService.swift",
         "Catalog/CatalogMaintenance.swift",
         "Catalog/CatalogService.swift",
         "Catalog/DailyRefresh.swift",
-        "Catalog/LibraryRefresh.swift",
         "Config/AppConfig.swift",
         "Config/AppVersion.swift",
         "Config/DataDirectory.swift",
-        "Mail/EmailAddress.swift",
         "Mail/MailSender.swift",
-        "Mail/MailSettings.swift",
-        "Mail/MailSettingsService.swift",
         "Mail/MailTexts.swift",
         "Notify/NotificationPass.swift",
-        "Notify/NotificationPrefsService.swift",
         "Notify/NotificationService.swift",
-        "Notify/NotificationSettingsService.swift",
         "Notify/NotificationTexts.swift",
         "Notify/WebhookSender.swift",
         "Web/AssetVersion.swift",
-        "Web/Components/LibraryRefreshStatus.swift",
-        "Web/Components/StreamingProviders.swift",
-        "Web/Pages/AccountPage.swift",
-        "Web/Pages/AdminUsersPage.swift",
-        "Web/Pages/AuthorizePage.swift",
-        "Web/Pages/ForgotPasswordPage.swift",
-        "Web/Pages/LinkConfirmPage.swift",
-        "Web/Pages/LoginPage.swift",
-        "Web/Pages/NewAccountPage.swift",
-        "Web/Pages/ResetPasswordPage.swift",
-        "Web/Pages/SystemPage.swift",
         "configure.swift",
     ]
 
@@ -279,6 +240,66 @@ struct LocalizationTests {
             #expect(standard.contains("1 title added"))
             #expect(standard.contains("1 row skipped"))
             #expect(germanWords(in: readableText(of: standard)).isEmpty, "\(germanWords(in: readableText(of: standard)))")
+        }
+    }
+
+    // MARK: Account, administration and sign-in
+
+    /// Sends a form and returns the page.
+    func submit(_ app: Application, _ path: String, _ fields: [String: String], _ headers: HTTPHeaders, status: HTTPStatus) async throws -> String {
+        var body = ""
+        try await app.testing().test(.POST, path, headers: headers, beforeRequest: { req in
+            try req.content.encode(fields, as: .urlEncodedForm)
+        }, afterResponse: { res async in
+            #expect(res.status == status, "\(path)")
+            body = res.body.string
+        })
+        return body
+    }
+
+    @Test func signInInEnglish() async throws {
+        try await withTestApp(config: .testingEnglish, mail: FakeMailSender()) { app in
+            try await AppLanguage.$override.withValue(nil) {
+                _ = try await createUser(app, "anna")
+                let wrong = try await submit(app, "/login", ["username": "anna", "password": "nope"], .sameOrigin, status: .ok)
+                #expect(wrong.contains("Wrong username or password."))
+                #expect(germanWords(in: readableText(of: wrong)).isEmpty)
+                try await configureMail(app)
+                #expect(try await page(app, "/login", [:]).contains("Forgot password?"))
+                let answer = try await submit(app, "/forgot-password", ["username": "anna"], .sameOrigin, status: .ok)
+                #expect(answer.contains("If the account exists and has an e-mail address, a mail is on its way. The link is valid for one hour."))
+                #expect(germanWords(in: readableText(of: answer)).isEmpty)
+            }
+        }
+    }
+
+    @Test func accountInEnglish() async throws {
+        try await withEnglishUser { app, _, headers in
+            let account = try await page(app, "/account", headers)
+            for title in ["TMDB token", "Followed series", "Streaming services", "Notifications", "Devices", "Change password"] {
+                #expect(account.contains(title), "\(title)")
+            }
+            #expect(germanWords(in: readableText(of: account)).isEmpty, "\(germanWords(in: readableText(of: account)))")
+        }
+    }
+
+    @Test func adminInEnglish() async throws {
+        try await withEnglishUser(isAdmin: true) { app, _, headers in
+            let system = try await page(app, "/admin/system", headers)
+            #expect(system.contains("Installed: "))
+            #expect(germanWords(in: readableText(of: system)).isEmpty, "\(germanWords(in: readableText(of: system)))")
+            #expect(try await page(app, "/admin/users", headers).contains("<h1>Users</h1>"))
+            let users = try await submit(app, "/admin/users", ["username": "ben", "password": "abc"], headers, status: .unprocessableEntity)
+            #expect(users.contains("The password must have at least 8 characters."))
+            #expect(germanWords(in: readableText(of: users)).isEmpty, "\(germanWords(in: readableText(of: users)))")
+        }
+    }
+
+    @Test func messagesFollowTheLanguage() {
+        for (language, text) in [(AppLanguage.german, "Passwort muss mindestens 8 Zeichen haben."),
+                                 (.english, "The password must have at least 8 characters."),
+                                 (.german, "Passwort muss mindestens 8 Zeichen haben.")] {
+            AppLanguage.$override.withValue(language) { #expect(AccountValidation.passwordMessage == text) }
         }
     }
 

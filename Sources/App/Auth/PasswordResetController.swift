@@ -11,7 +11,7 @@ struct PasswordResetController {
         var passwordRepeat: String
     }
 
-    static let mismatchMessage = "Die Passwörter stimmen nicht überein."
+    static var mismatchMessage: String { loc("Die Passwörter stimmen nicht überein.", "The passwords do not match.") }
     /// The token is in the URL: keep it out of Referer headers (only the origin is sent) and caches. Not `no-referrer`:
     /// with it browsers send `Origin: null` on the form POST, which the Origin check rejects.
     static let headers: HTTPHeaders = ["Referrer-Policy": "strict-origin", "Cache-Control": "no-store"]
