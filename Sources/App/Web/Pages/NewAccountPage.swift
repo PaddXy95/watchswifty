@@ -25,7 +25,7 @@ struct NewAccountPage: HTML {
                             "Already have an account? Then do not create a new one here: sign in with your password and link it with \(ssoName) under “Account”. ")
                     } else {
                         loc("Hast du schon ein Konto? Dann hier kein neues anlegen, sondern den Admin um einen Verknüpfungslink bitten. ",
-                            "Already have an account? Then do not create a new one here, but ask the admin for a SSO link. ")
+                            "Already have an account? Then do not create a new one here, but ask the admin for an SSO link. ")
                     }
                     loc("Eingeladen? Den Link aus der Einladungs-Mail benutzen.", "Invited? Use the link from the invitation mail.")
                 }

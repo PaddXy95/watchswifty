@@ -2,7 +2,7 @@ import Foundation
 import Vapor
 
 /// Proof that the acting admin is present, not just their device or session (security audit F10): needed to grant
-/// admin rights and to set the password of, or create a SSO link for, another admin. Otherwise a stolen admin
+/// admin rights and to set the password of, or create an SSO link for, another admin. Otherwise a stolen admin
 /// device could mint or take over a peer admin, who then acts on the owner's own account.
 enum AdminConfirmation: Sendable {
     /// Web: confirmed with the password or through the provider within the last five minutes.

@@ -13,13 +13,15 @@ let germanWords: Set<String> = [
     "januar", "februar", "märz", "mai", "juni", "juli", "oktober", "dezember", "montag", "dienstag", "mittwoch", "donnerstag",
     "freitag", "samstag", "sonntag", "gestartet", "fehlgeschlagen", "ungültig", "unbekannt", "datei", "zeile", "zeilen", "hinweis",
     "adresse", "verbindung", "einladung", "nachricht", "benachrichtigungen", "verschickt", "gesendet", "weitere", "mehr",
+    "du", "dich", "dir", "ihr", "ihre", "wie", "wenn", "dann", "als", "um", "es", "er", "sie", "wir", "ich", "auch", "aber", "sich",
+    "durch", "unter", "vor", "wieder", "dort", "jetzt", "ja", "nein", "jede", "jeder", "jedes", "diese", "dieser", "dieses", "vollständig",
 ]
 
-/// German words in a text, case-insensitive, whole words only, plus words with umlauts, „ß“ or „ quotes.
+/// German words in a text, case-insensitive, whole words only (digits belong to a word, so IDs do not match), plus words with umlauts, „ß“ or „ quotes.
 /// - Parameter text: Any text.
 /// - Returns: The findings in order; empty for English text.
 func germanWords(in text: String) -> [String] {
-    text.split { !($0.isLetter || $0 == "„" || $0 == ".") }.map(String.init).filter { word in
+    text.split { !($0.isLetter || $0.isNumber || $0 == "„" || $0 == ".") }.map(String.init).filter { word in
         let bare = word.trimmingCharacters(in: CharacterSet(charactersIn: "."))
         return bare.contains { "äöüßÄÖÜ„".contains($0) } || germanWords.contains(bare.lowercased())
     }

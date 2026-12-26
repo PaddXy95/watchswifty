@@ -49,7 +49,7 @@ struct AdminUsersPage: HTML {
                 div(.class("admin-confirm")) {
                     p(.class("muted")) {
                         loc("Admin-Rechte vergeben sowie Passwort oder Verknüpfungslink für andere Admins: erst bestätigen, dass du es bist (gilt 5 Minuten).",
-                            "To grant admin rights, or to set a password or create a SSO link for other admins, first confirm that it is you (valid for 5 minutes).")
+                            "To grant admin rights, or to set a password or create an SSO link for other admins, first confirm that it is you (valid for 5 minutes).")
                     }
                     switch confirm {
                     case .password:
@@ -160,7 +160,7 @@ struct UserRow: HTML {
 
     var body: some HTML {
         tr {
-            td { user.username; if isSelf { " (du)" } }
+            td { user.username; if isSelf { loc(" (du)", " (you)") } }
             td {
                 if user.isAdmin { span(.class("badge")) { "Admin" } } else { loc("Benutzer", "User") }
                 if let ssoName, row.ssoLinked { " "; span(.class("badge")) { ssoName } }
