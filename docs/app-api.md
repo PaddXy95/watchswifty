@@ -30,7 +30,7 @@ address under **Konto**, or through the KNot webhook when they chose it.
 
 Everything the web UI can do: continue watching and notices, search, series and movies (mark as watched, rate,
 comment, follow, hide, watch later; with their genres and where they stream), history, library (filterable by `genre`, reload from TMDB), statistics (including genres and the longest and most watched titles) and the year in review, the watch later list, account (including
-streaming services and country) and devices, Netflix import and standard import (CSV from other trackers), and for admins
+streaming services and country) and devices, the user's own data as a file (`GET /v1/export`), Netflix import and standard import (CSV from other trackers or a WatchSwifty export), and for admins
 user management and system settings. Details and "Try it out" at `/api`.
 
 Availability data (`/v1/{tv|movies}/{tmdbID}/availability`, `/v1/watch-later`) comes from JustWatch through TMDB;

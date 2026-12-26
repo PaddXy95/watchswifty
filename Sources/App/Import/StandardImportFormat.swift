@@ -152,6 +152,25 @@ struct ImportWatch: Codable, Sendable, Equatable {
     let episode: Int?
     let day: String?
     let service: StreamingService?
+    /// When the viewing was entered; only from a WatchSwifty export.
+    var recordedAt: Date? = nil
+}
+
+/// What a WatchSwifty export knows about a title beyond the CSV fields (spec `2026-12-25-data-export-design.md` §3).
+struct ImportExtras: Codable, Sendable, Equatable {
+    /// The comment on one season.
+    struct SeasonComment: Codable, Sendable, Equatable {
+        let season: Int
+        let comment: String
+    }
+
+    /// „Beobachten“ (follow).
+    var following = false
+    /// „Ausgeblendet“ (hidden).
+    var hidden = false
+    /// Day the title was put on „Später ansehen“ (watch later).
+    var watchLaterSince: String?
+    var seasonComments: [SeasonComment] = []
 }
 
 /// One title of the file with all its rows (spec §2).
@@ -165,6 +184,8 @@ struct ImportDraft: Sendable, Equatable {
     let watches: [ImportWatch]
     let rating: Int?
     let comment: String?
+    /// Set for every title of a WatchSwifty export, nil for CSV: decides which rules `StandardImporter.record` applies.
+    var extras: ImportExtras? = nil
 }
 
 /// Groups rows into one draft per title, in order of first appearance. Episode rows ignore `imdb_id` for the key (it

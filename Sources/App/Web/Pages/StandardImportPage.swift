@@ -2,7 +2,8 @@ import Elementary
 import ElementaryHTMX2
 import Foundation
 
-/// „Aus anderen Trackern importieren“: upload of the standard CSV and review of unclear titles.
+/// „Aus Datei importieren“ (import from a file): upload of a WatchSwifty export or the standard CSV and review of unclear
+/// titles.
 struct StandardImportPage: HTML {
     let nav: NavContext
     /// All entries of the last upload.
@@ -18,28 +19,31 @@ struct StandardImportPage: HTML {
     private var imported: [ImportEntry] { entries.filter { $0.entryStatus == .imported } }
 
     var body: some HTML {
-        PageLayout(title: "Aus anderen Trackern importieren", nav: nav) {
+        PageLayout(title: "Aus Datei importieren", nav: nav) {
             SectionTabs.account(.importing)
-            h1 { "Aus anderen Trackern importieren" }
+            h1 { "Aus Datei importieren" }
             p(.class("muted")) { a(.href("/import")) { "← Zurück zum Netflix-Import" } }
             section {
                 p {
-                    "CSV im WatchSwifty-Format – zum Beispiel aus Letterboxd, IMDb oder Trakt umgebaut. "
-                    "Pflicht sind die Spalten type und title, alles andere ist optional."
+                    "Ein Export aus WatchSwifty (JSON) oder eine CSV im WatchSwifty-Format, zum Beispiel aus Letterboxd, IMDb oder "
+                    "Trakt umgebaut. In der CSV sind die Spalten type und title Pflicht, alles andere ist optional."
                 }
                 p {
                     a(.href("/import/watchswifty-import-example.csv"), .custom(name: "download", value: "")) { "Beispieldatei herunterladen" }
                     " · "
                     DocsLink(page: "import.md#other-trackers-standard-csv", label: "Format und Umbau-Hinweise")
+                    " · "
+                    DocsLink(page: "import.md#watchswifty-export", label: "Export und Umzug")
                 }
                 ul(.class("muted")) {
+                    li { "Ein Export bringt auch Listen, Staffel-Kommentare und mehrfaches Sehen mit." }
                     li { "Jede movie- und episode-Zeile wird eine Sichtung." }
                     li { "Eine series-Zeile nimmt die Serie mit Bewertung und Kommentar in die Bibliothek auf." }
                     li { "Ein neuer Upload ersetzt diese Liste; schon vorhandene Sichtungen werden nicht doppelt angelegt." }
                 }
                 Messages(error: error, notice: notice)
                 form(.method(.post), .action("/import/standard"), .custom(name: "enctype", value: "multipart/form-data")) {
-                    input(.type(.file), .name("file"), .custom(name: "accept", value: ".csv,text/csv"), .required)
+                    input(.type(.file), .name("file"), .custom(name: "accept", value: ".csv,.json,text/csv,application/json"), .required)
                     button(.type(.submit), .class("primary")) { "Hochladen" }
                 }
             }

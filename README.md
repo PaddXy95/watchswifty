@@ -17,6 +17,8 @@ container, one SQLite file, data from TMDB. The web UI is in German; apps such a
 
 - **Continue watching:** one card per series with the next episode (series of the last 3 months)
 - **Netflix import:** upload your viewing history as CSV, titles are matched to TMDB automatically
+- **Your data stays yours:** export viewings, ratings, comments and lists as a JSON file and read it into another
+  WatchSwifty
 - **Import from other trackers** (Letterboxd, IMDb, Trakt, TV Time, Simkl, …) in a simple standard CSV format
 - **Tracking by hand:** search series and movies, mark episodes as watched (with date and streaming service), rate
   them 1–10, private comments on series, seasons and movies
@@ -71,7 +73,7 @@ reverse proxy in front, see [Installation](docs/installation.md#reverse-proxy-ht
 - [Single sign-on](docs/sso.md): OIDC setup, moving an existing installation, emergency access
 - [Mail](docs/email.md): SMTP setup, SwiftyRelay
 - [Notifications](docs/notifications.md): new episodes by mail or KNot webhook, daily run time
-- [Import](docs/import.md): Netflix viewing history and other trackers (standard CSV)
+- [Import and export](docs/import.md): Netflix viewing history, other trackers (standard CSV), moving your data
 - [App API](docs/app-api.md): connecting apps, tokens, Swift client
 - [Releases](docs/releases.md): versions, image tags, testing a beta
 - [Development](docs/development.md): build, tests, project layout

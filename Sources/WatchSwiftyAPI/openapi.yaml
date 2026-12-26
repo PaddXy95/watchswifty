@@ -1222,6 +1222,25 @@ paths:
                   $ref: "#/components/schemas/StreamingRegion"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /v1/export:
+    get:
+      operationId: exportData
+      tags: [Account]
+      summary: Download the user's own tracking data
+      description: >-
+        A JSON file in its own versioned format (viewings, ratings, comments, lists; no account data or settings), see
+        docs/import.md. It can be uploaded to `POST /v1/imports/standard` of any WatchSwifty server.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: The export file (JSON)
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /v1/imports/netflix:
     post:
       operationId: uploadNetflix
@@ -1517,11 +1536,12 @@ paths:
     post:
       operationId: uploadStandardImport
       tags: [Standard import]
-      summary: Upload a CSV in the WatchSwifty standard format (columns `type` and `title` required, at most 5 MB); replaces the previous list
+      summary: Upload a CSV in the WatchSwifty standard format or a WatchSwifty export; replaces the previous list
       description: >-
-        One row per viewing (`movie`, `episode`) or per series (`series`, rating/comment only). Optional columns:
+        CSV (columns `type` and `title` required, at most 5 MB): one row per viewing (`movie`, `episode`) or per series (`series`, rating/comment only). Optional columns:
         `year`, `tmdb_id`, `imdb_id`, `season`, `episode`, `watched_on`, `service`, `rating` (1–10), `comment`.
-        See docs/import.md.
+        JSON: a file from `GET /v1/export`, at most 20 MB; `skippedRows` then counts skipped entries. The server tells
+        the two apart by their content. See docs/import.md.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
