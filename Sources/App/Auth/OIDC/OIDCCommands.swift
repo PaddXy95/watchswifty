@@ -24,7 +24,7 @@ struct LinkOIDCCommand: AsyncCommand {
         guard let oidc = app.loginSettings.current.oidc else { throw CommandFailure(OIDCCommandText.notConfigured) }
         let username = User.normalize(signature.username)
         guard let user = try await User.query(on: app.db).filter(\.$username == username).first() else {
-            throw CommandFailure(loc("Benutzer „\(username)“ gibt es nicht.", "There is no user “\(username)”."))
+            throw CommandFailure(loc("Benutzer „\(username)“ gibt es nicht.", "User “\(username)” not found."))
         }
         user.oidcIssuer = nil
         user.oidcSubject = nil

@@ -134,7 +134,8 @@ func maintainCatalog(db: any Database, provider: TMDBProvider, cipher: TokenCiph
                     try await Episode.query(on: db).filter(\.$title.$id == titleID).delete()
                     try await title.delete(on: db)
                     result.deleted += 1
-                    logger.info("TMDB-Cache: \(title.titleKind.logName) „\(title.name)“ gelöscht (von niemandem mehr genutzt)")
+                    logger.info(.loc("TMDB-Cache: \(title.titleKind.logName) „\(title.name)“ gelöscht (von niemandem mehr genutzt)",
+                                    "TMDB cache: \(title.titleKind.logName) “\(title.name)” deleted (no longer used by anyone)"))
                     continue
                 }
                 // Only the tokens of those who use the title, never a stranger's; the next one when TMDB rejects one.
@@ -148,13 +149,14 @@ func maintainCatalog(db: any Database, provider: TMDBProvider, cipher: TokenCiph
                             result.refreshed += 1
                         }
                     } catch {
-                        logger.warning("TMDB-Cache: \(title.name) nicht aktualisiert: \(error)")
+                        logger.warning(.loc("TMDB-Cache: \(title.name) nicht aktualisiert: \(error)", "TMDB cache: \(title.name) not refreshed: \(error)"))
                     }
                     continue
                 }
                 if (title.refreshedAt ?? .distantPast) < hardCutoff, try await clearTMDBTexts(title, on: db) {
                     result.cleared += 1
-                    logger.info("TMDB-Cache: Texte von „\(title.name)“ geleert (180 Tage nicht aktualisiert)")
+                    logger.info(.loc("TMDB-Cache: Texte von „\(title.name)“ geleert (180 Tage nicht aktualisiert)",
+                                    "TMDB cache: texts of “\(title.name)” cleared (not refreshed for 180 days)"))
                 }
             }
         }
@@ -173,7 +175,7 @@ func maintainCatalog(db: any Database, provider: TMDBProvider, cipher: TokenCiph
             result.candidatesCleared += 1
         }
     } catch {
-        logger.error("TMDB-Cache-Pflege fehlgeschlagen: \(error)")
+        logger.error(.loc("TMDB-Cache-Pflege fehlgeschlagen: \(error)", "TMDB cache maintenance failed: \(error)"))
     }
     return result
 }

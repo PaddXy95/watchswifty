@@ -116,7 +116,7 @@ func configure(_ app: Application, config: AppConfig, tmdbProvider: TMDBProvider
     try routes(app)
     try await app.autoMigrate()
     let encrypted = try await encryptStoredTokens(db: app.db, cipher: app.tokenCipher)
-    if encrypted > 0 { app.logger.notice("\(encrypted) TMDB-Token verschlüsselt gespeichert") }
+    if encrypted > 0 { app.logger.notice(.loc("\(encrypted) TMDB-Token verschlüsselt gespeichert", "\(countLabel(encrypted, "TMDB token", "TMDB tokens")) encrypted")) }
     try await app.updates.loadStatus()
     if let seed = config.oidc {   // tests only: OIDC is configured under System, never from the environment
         try await app.oidcSettings.write(OIDCSettings(displayName: seed.displayName, issuer: seed.issuer, clientID: seed.clientID,
@@ -126,7 +126,7 @@ func configure(_ app: Application, config: AppConfig, tmdbProvider: TMDBProvider
     await app.loginSettings.reload(db: app.db, cipher: app.tokenCipher, forced: config.passwordLoginForced, logger: app.logger)
     for hint in config.environmentHints { app.logger.notice("\(hint)") }
     if config.passwordLoginForced {
-        app.logger.notice("PASSWORD_LOGIN=true: Passwort-Login ist erzwungen (Notschalter).")
+        app.logger.notice(.loc("PASSWORD_LOGIN=true: Passwort-Login ist erzwungen (Notschalter).", "PASSWORD_LOGIN=true: password sign-in is forced (emergency switch)."))
     }
     try await bootstrapAdmin(config: config, login: app.loginSettings.current, db: app.db, logger: app.logger, hasher: app.password)
 

@@ -32,7 +32,7 @@ struct ResetPasswordCommand: AsyncCommand {
         let app = context.application
         let username = User.normalize(signature.username)
         guard let user = try await User.query(on: app.db).filter(\.$username == username).first() else {
-            throw CommandFailure(loc("Benutzer „\(username)“ gibt es nicht.", "There is no user “\(username)”."))
+            throw CommandFailure(loc("Benutzer „\(username)“ gibt es nicht.", "User “\(username)” not found."))
         }
         let password = context.console.ask(loc("Neues Passwort für \(username):", "New password for \(username):").consoleText(), isSecure: true)
         if let error = AccountValidation.passwordError(password) { throw CommandFailure(error) }

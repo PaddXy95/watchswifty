@@ -30,23 +30,11 @@ struct LocalizationTests {
         // Command arguments keep their names.
         "Auth/ResetPasswordCommand.swift": ["benutzer"],
         "Auth/OIDC/OIDCCommands.swift": ["benutzer", "neu"],
+        "Config/AppVersion.swift": [#"https://github.com/PaddXy95/watchswifty/releases/tag/v\()"#],
         // CSS classes, element IDs and table names.
         "Import/FilmListMigrations.swift": ["film_list_entries"],
         "Web/Pages/StandardImportPage.swift": ["film-imported", "film-status", "card film-entry", "film-entry-body", "closest .film-entry"],
         "Web/Pages/StatsPage.swift": ["bewertung"],
-    ]
-
-    /// Files whose texts are not translated yet.
-    static let pendingFiles: Set<String> = [
-        "Availability/AvailabilityPass.swift",
-        "Catalog/CatalogMaintenance.swift",
-        "Catalog/CatalogService.swift",
-        "Catalog/DailyRefresh.swift",
-        "Config/AppConfig.swift",
-        "Config/AppVersion.swift",
-        "Config/DataDirectory.swift",
-        "Web/AssetVersion.swift",
-        "configure.swift",
     ]
 
     @Test func shellIsEnglishWithSessionCookie() async throws {
@@ -336,6 +324,26 @@ struct LocalizationTests {
         }
     }
 
+    // MARK: Startup
+
+    @Test func englishStartupErrors() async throws {
+        var config = AppConfig.testingEnglish
+        config.tokenKey = "short"
+        do {
+            try await withTestApp(config: config) { _ in }
+            Issue.record("an invalid TOKEN_KEY must stop the start")
+        } catch let error as ConfigError {
+            #expect(error.description == "TOKEN_KEY: expected 32 bytes as Base64 (e.g. `openssl rand -base64 32`).")
+        }
+        let hints = try AppLanguage.$override.withValue(.english) {
+            try AppConfig.fromEnvironment(["TMDB_LANGUAGE": "en-US", "PASSWORD_LOGIN": "false", "OIDC_ISSUER": "https://x"]).environmentHints
+        }
+        #expect(hints.count == 2)
+        for hint in hints + [AppLanguage.$override.withValue(.english) { ConfigError.missing("X").description }] {
+            #expect(germanWords(in: hint).isEmpty, "\(hint)")
+        }
+    }
+
     // MARK: Source scan
 
     @Test func scannerFindsGermanLiterals() {
@@ -353,15 +361,9 @@ struct LocalizationTests {
     }
 
     @Test func sourcesHaveNoGermanOutsideLoc() throws {
-        var finished: Set<String> = []
         for (path, source) in try appSources() {
             let found = germanLiterals(in: source).filter { !(Self.allowedLiterals[path] ?? []).contains($0) }
-            if Self.pendingFiles.contains(path) {
-                if found.isEmpty { finished.insert(path) }
-            } else {
-                #expect(found.isEmpty, "\(path): \(found)")
-            }
+            #expect(found.isEmpty, "\(path): \(found)")
         }
-        #expect(finished.isEmpty, "no longer pending: \(finished.sorted())")
     }
 }

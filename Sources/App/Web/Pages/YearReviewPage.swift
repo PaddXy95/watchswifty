@@ -328,7 +328,7 @@ struct YearReviewPage: HTML {
                 div(.class("review-split")) {
                     if let ratings = review.ratings {
                         div {
-                            h2 { "Ø ★ \(formatDecimal(ratings.average))" }
+                            h2 { loc("Ø ★ \(formatDecimal(ratings.average))", "avg ★ \(formatDecimal(ratings.average))") }
                             p(.class("muted")) {
                                 loc("aus \(countLabel(ratings.count, "Bewertung", "Bewertungen")). ", "from \(countLabel(ratings.count, "rating", "ratings")). ")
                                 ratings.best.count == 1 ? loc("Die beste Bewertung (★ \(ratings.bestRating)) bekam:",

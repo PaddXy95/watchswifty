@@ -86,9 +86,12 @@ struct CatalogService {
                 return try await upsertEpisodes(episodes, titleID: title.requireID(), now: now, on: db)
             }
         }
-        var message = "TMDB: \(title.titleKind.logName) „\(title.name)“ \(isNew ? "neu aufgenommen" : "aktualisiert")"
+        var message = loc("TMDB: \(title.titleKind.logName) „\(title.name)“ \(isNew ? "neu aufgenommen" : "aktualisiert")",
+                          "TMDB: \(title.titleKind.logName) “\(title.name)” \(isNew ? "added" : "updated")")
         if newEpisodes > 0 {
-            message += ", " + (isNew ? countLabel(newEpisodes, "Folge", "Folgen") : countLabel(newEpisodes, "neue Folge", "neue Folgen"))
+            message += ", " + (isNew
+                ? loc(countLabel(newEpisodes, "Folge", "Folgen"), countLabel(newEpisodes, "episode", "episodes"))
+                : loc(countLabel(newEpisodes, "neue Folge", "neue Folgen"), countLabel(newEpisodes, "new episode", "new episodes")))
         }
         db.logger.info("\(message)")
     }

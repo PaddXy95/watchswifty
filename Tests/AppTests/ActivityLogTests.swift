@@ -147,6 +147,33 @@ struct ActivityLogTests {
         }
     }
 
+    @Test func englishLog() async throws {
+        let tmdb = FakeTMDBClient()
+        tmdb.addSeries(RefreshSeed.series(1), episodes: [1: ["A"]])
+        tmdb.addSeries(RefreshSeed.series(2), episodes: [1: (1...26).map { "E\($0)" }])
+        try await withTestApp(config: .testingEnglish, tmdb: tmdb) { app in
+            let log = LogRecorder()
+            app.logger = log.logger
+            let catalog = CatalogService(db: app.db, tmdb: tmdb)
+            let first = try await catalog.title(kind: .tv, tmdbID: 1)
+            _ = try await catalog.title(kind: .tv, tmdbID: 2)
+            tmdb.addSeries(RefreshSeed.series(1), episodes: [1: ["A", "B"]])
+            try await catalog.refresh(first)
+            let userID = try await createUser(app, "anna").requireID()
+            let rows = { (range: ClosedRange<Int>) in "Title,Date\n" + range.map { "\"T\($0)\",\"11/7/26\"\n" }.joined() }
+            _ = try await ImportService(db: app.db).ingest(text: rows(1...90), filename: "x.csv", userID: userID)
+            _ = try await ImportService(db: app.db).ingest(text: rows(1...120), filename: "x.csv", userID: userID)
+            #expect(log.infos == [
+                "TMDB: series “Serie 1” added, 1 episode", "TMDB: series “Serie 2” added, 26 episodes",
+                "TMDB: series “Serie 1” updated, 1 new episode",
+                "Netflix import by anna: 90 rows, 90 new, 0 known, 0 skipped", "Netflix import by anna: 120 rows, 30 new, 90 known, 0 skipped",
+            ])
+            await runDailyPass(app, now: NoticeFixture.t2)
+            #expect(log.infos.contains("Daily run started"))
+            #expect(log.infos.last?.hasPrefix("Daily run finished (") == true)
+        }
+    }
+
     @Test func durationsAreShort() {
         #expect(shortDuration(.milliseconds(400)) == "0 s")
         #expect(shortDuration(.seconds(59)) == "59 s")

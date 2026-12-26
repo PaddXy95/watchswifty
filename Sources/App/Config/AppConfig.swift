@@ -10,7 +10,7 @@ enum ConfigError: Error, Equatable, CustomStringConvertible {
     /// The German message for the console.
     var description: String {
         switch self {
-        case .missing(let name): "Fehlende Umgebungsvariable: \(name)"
+        case .missing(let name): loc("Fehlende Umgebungsvariable: \(name)", "Missing environment variable: \(name)")
         case .invalid(let message): message
         }
     }
@@ -79,11 +79,13 @@ struct AppConfig: Sendable {
         config.passwordLoginForced = value("PASSWORD_LOGIN")?.lowercased() == "true"
         if let raw = value("PASSWORD_LOGIN"), !config.passwordLoginForced {
             config.environmentHints.append(
-                "PASSWORD_LOGIN=\(raw) wird ignoriert – nur PASSWORD_LOGIN=true wirkt (Notschalter); den Passwort-Login unter Admin → System abschalten.")
+                loc("PASSWORD_LOGIN=\(raw) wird ignoriert – nur PASSWORD_LOGIN=true wirkt (Notschalter); den Passwort-Login unter Admin → System abschalten.",
+                    "PASSWORD_LOGIN=\(raw) is ignored – only PASSWORD_LOGIN=true has an effect (emergency switch); turn off password sign-in under Admin → System."))
         }
         for name in ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_CLIENT_SECRET_FILE", "OIDC_REDIRECT_URL", "OIDC_NAME"]
         where value(name) != nil {
-            config.environmentHints.append("\(name) wird ignoriert – SSO wird unter Admin → System → Anmeldung über OIDC (SSO) eingerichtet.")
+            config.environmentHints.append(loc("\(name) wird ignoriert – SSO wird unter Admin → System → Anmeldung über OIDC (SSO) eingerichtet.",
+                                               "\(name) is ignored – SSO is set up under Admin → System → Sign-in with OIDC (SSO)."))
         }
         return config
     }
